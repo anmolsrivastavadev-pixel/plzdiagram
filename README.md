@@ -1,127 +1,60 @@
-# plzdiagram
+<div align="center">
+  <img src="assets/logo-square.svg" alt="plzdiagram" width="100" />
 
-### Ask any AI for a diagram, get a perfect one.
+  <h3>Structured diagram generation for AI agents</h3>
 
-The AI says *what* to draw. plzdiagram works out *how* to draw it: neat layout,
-no crossed wires, no overlapping labels.
+  <p>
+    Define <strong>what</strong> belongs in a diagram. Let <code>plzdiagram</code> handle validation, deterministic layout, and rendering.
+  </p>
 
-Built for the [Teens in AI hackathon](https://teens-in-ai.devpost.com/) (submissions due 15 Feb 2027).
+  <p>
+    <img src="https://img.shields.io/badge/python-3.10%2B-blue?style=flat-square" alt="Python 3.10+" />
+    <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License" />
+  </p>
 
-## The idea, in plain words
+  <p>
+    <a href="#overview">Overview</a> &middot;
+    <a href="#architecture">Architecture</a> &middot;
+    <a href="#interfaces">Interfaces</a> &middot;
+    <a href="#supported-domains">Domains</a> &middot;
+    <a href="#license">License</a>
+  </p>
+</div>
 
-When you ask an AI to draw a circuit, a flowchart or a molecule today, it usually
-tries to write the picture itself (SVG coordinates, Mermaid code, and so on). That
-goes wrong a lot: wires cross, labels overlap, and parts float in the wrong place.
+---
 
-plzdiagram splits the job in two:
+## Overview
 
-1. **The AI writes a spec.** A small JSON file that says *what* is in the diagram:
-   "there's a box called Idea, it connects to Plan, which connects to Build." No coordinates.
-2. **plzdiagram does the rest.** It checks the spec, lays everything out neatly
-   using proper layout engines, and renders an SVG or PNG.
+Large language models are strong at reasoning over structured text, yet unreliable when asked to author diagram geometry directly. Generating raw SVG coordinates or freeform markup forces the model to solve semantic structure and spatial layout in one pass, which leads to overlapping labels, crossed connections, detached edges, and inconsistent spacing.
 
-If the spec has a mistake (say, a wire goes to a part that doesn't exist), the
-**validator** sends back a clear error message. The AI reads it, fixes the spec and
-tries again. That's the *self-correction loop*.
+`plzdiagram` separates semantic specification from spatial execution. An AI agent or user describes components, relationships, and domain intent in a typed JSON specification without manual coordinates. `plzdiagram` validates the specification, returns structured diagnostics whenever the agent needs to self-correct, resolves deterministic layout geometry, and outputs both a portable layout schema and an interactive 2D and 3D browser viewer with SVG and PNG export.
 
-```
-  AI agent ──writes──▶ JSON spec ──▶ validate ──▶ layout ──▶ render ──▶ SVG / PNG
-      ▲                                  │
-      └────────── error messages ◀───────┘
-```
+### Pipeline Stages
 
-## A tiny example
+1. **Specification.** The AI agent receives component definitions from the domain catalog as context and produces a declarative JSON specification via the Python library or CLI.
+2. **Validation and Self-Correction.** `plzdiagram` checks schema conformance, domain constraints, and connectivity (such as missing node references, invalid port assignments, or conflicting parameters). Failed checks return structured error messages so the agent can revise the specification automatically.
+3. **Deterministic Layout.** Validated specifications are solved by domain-specific layout and geometry engines that compute component placement, port attachments, label positioning, and collision-free edge routing.
+4. **Schema Output and Rendering.** The framework emits a resolved JSON layout schema that loads directly into the custom rendering application for interactive 2D and 3D inspection and static export, and remains portable for external rendering pipelines.
 
-```json
-{
-  "domain": "example",
-  "nodes": [
-    {"id": "idea",  "type": "box", "label": "Idea"},
-    {"id": "plan",  "type": "box", "label": "Plan"},
-    {"id": "build", "type": "box", "label": "Build"}
-  ],
-  "edges": [
-    {"from": "idea", "to": "plan"},
-    {"from": "plan", "to": "build"}
-  ]
-}
-```
+## Interfaces
 
-## How it works, step by step
+| Category | Interface | Functionality |
+| --- | --- | --- |
+| **Input** | **Python Library** | Programmatic API for constructing, loading, validating, and laying out diagram specifications inside agent workflows and scripts. |
+| **Input** | **CLI** | Command-line interface for validating specifications, emitting resolved schemas, and triggering exports from local or automated workflows. |
+| **Output** | **Resolved Layout Schema** | Deterministic JSON representation containing validated semantic elements alongside computed coordinates, bounds, ports, and routed edges. |
+| **Output** | **Custom Rendering App** | Interactive browser-based 2D and 3D viewer supporting pan, zoom, camera navigation, and element inspection, with export to SVG and PNG. |
 
-1. **Spec**: an AI (or you) writes a JSON spec listing the parts and connections.
-2. **Validate**: plzdiagram checks it and returns friendly, specific errors.
-3. **Fix**: the AI reads the errors and corrects the spec. Repeat until it's clean.
-4. **Layout**: the right engine for the domain places everything (ELK, Graphviz, RDKit, kiwisolver).
-5. **Render**: out comes a crisp SVG or PNG.
+## Supported Domains
 
-We haven't picked our first domain yet (circuits, flowcharts, molecules and others are
-all on the table), so the example above is deliberately plain.
+`plzdiagram` is organized around extensible domain packs, each supplying prebuilt component catalogs, validation rules, and tailored layout behavior.
 
-## How the code is organised
-
-| Piece | File | What it does |
-|---|---|---|
-| Schema | `plzdiagram/schema.py` | The shape of a valid spec, written with Pydantic |
-| Diagram | `plzdiagram/diagram.py` | The main `Diagram` object you load, check and render |
-| Catalog | `plzdiagram/catalog.py` | Loads part definitions (LED, resistor…) from YAML |
-| Validator | `plzdiagram/validate.py` | Finds mistakes and explains them so an AI can fix them |
-| Layout | `plzdiagram/layout.py` | Picks positions (ELK, Graphviz, RDKit, kiwisolver per domain) |
-| Render | `plzdiagram/render.py` | Turns a laid-out diagram into SVG or PNG |
-| MCP server | `plzdiagram/mcp_server.py` | Lets AI apps (like Claude) call plzdiagram as a tool |
-| CLI | `plzdiagram/cli.py` | Use it from the terminal: `plzdiagram render spec.json` |
-| Parts | `plzdiagram/components/<domain>/*.yaml` | Part definitions, added once we pick a domain |
-
-The **library** is the real engine. The **MCP server** and **CLI** are thin wrappers
-around it, so they stay small.
-
-> **New words?** *JSON* is a simple text format for data. *MCP* (Model Context
-> Protocol) is a standard way for AI apps to use outside tools. A *CLI* is a program
-> you run by typing commands in a terminal.
-
-## Quickstart
-
-```bash
-git clone https://github.com/anmolsrivastavadev-pixel/plzdiagram.git
-cd plzdiagram
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-pytest
-```
-
-If `pytest` says everything passed, you're set up. Then try:
-
-```bash
-plzdiagram validate examples/hello.json
-```
-
-## Contributing (team)
-
-1. Pull the latest `main`: `git pull`
-2. Make a branch: `git checkout -b your-name/what-you-are-doing`
-3. Make your change, run `pytest`, commit, push.
-4. Open a pull request on GitHub and ask someone to review it.
-
-## Status
-
-Early days: most functions are stubs marked `TODO`. Pick one, open a branch, and
-make it real.
-
-## Team
-
-- Anmol S (lead)
-- tibo
-- James Foxx
-- TheSickPancake
-- Stellarpup
-
-## Hackathon
-
-plzdiagram is our entry for **Teens in AI** on Devpost. The goal for the demo:
-ask an AI for a diagram, and watch plzdiagram turn its spec into a clean picture,
-fixing its own mistakes along the way.
+| Domain | Scope |
+| --- | --- |
+| **Electrical** | Circuit schematics with typed electronic components, labeled pins and ports, and orthogonal wire routing that avoids collisions and ambiguous junctions. |
+| **Flowchart** | Directed process and logic diagrams with standard node shapes, decision branches, labeled transitions, and hierarchical flow layout. |
+| **Math** | Graphs, geometric constructions, and coordinate planes on a simpler, lightweight scale inspired by Manim for clean mathematical visualization. |
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE) for details.
