@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "plzdiagram"
+version = "0.0.1"
+description = "Agent-first diagrams: the AI says WHAT to draw, plzdiagram figures out HOW."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2",
+    "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+# Extra engines we'll add as we build each domain.
+layout = ["graphviz", "kiwisolver"]
+chem = ["rdkit"]
+render = ["cairosvg"]
+mcp = ["mcp"]
+dev = ["pytest"]
+
+[project.scripts]
+plzdiagram = "plzdiagram.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["plzdiagram"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
