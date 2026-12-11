@@ -27,33 +27,33 @@
 
 Large language models are strong at reasoning over structured text, yet unreliable when asked to author diagram geometry directly. Generating raw SVG coordinates or freeform markup forces the model to solve semantic structure and spatial layout in one pass, which leads to overlapping labels, crossed connections, detached edges, and inconsistent spacing.
 
-`plzdiagram` separates semantic specification from spatial execution. An AI agent or user describes components, relationships, and domain intent in a typed JSON specification without manual coordinates. `plzdiagram` validates the specification, returns structured diagnostics whenever the agent needs to self-correct, resolves deterministic layout geometry, and outputs both a portable layout schema and an interactive 2D and 3D browser viewer with SVG and PNG export.
+`plzdiagram` splits the work in two: deciding what goes in the diagram, and deciding where it goes. An AI agent or user lists the parts, how they connect, and what kind of diagram it is in a JSON file, with no coordinates. `plzdiagram` checks the file, sends back clear errors when the agent needs to fix something, works out the same layout every time, and gives you both a layout file you can reuse elsewhere and a 2D and 3D browser viewer with SVG and PNG export.
 
 ### Pipeline Stages
 
-1. **Specification.** The AI agent receives component definitions from the domain catalog as context and produces a declarative JSON specification via the Python library or CLI.
-2. **Validation and Self-Correction.** `plzdiagram` checks schema conformance, domain constraints, and connectivity (such as missing node references, invalid port assignments, or conflicting parameters). Failed checks return structured error messages so the agent can revise the specification automatically.
-3. **Deterministic Layout.** Validated specifications are solved by domain-specific layout and geometry engines that compute component placement, port attachments, label positioning, and collision-free edge routing.
-4. **Schema Output and Rendering.** The framework emits a resolved JSON layout schema that loads directly into the custom rendering application for interactive 2D and 3D inspection and static export, and remains portable for external rendering pipelines.
+1. **Specification.** The AI agent is given the list of parts it can use for the chosen diagram type and writes a JSON file describing the diagram, using the Python library or CLI.
+2. **Validation and Self-Correction.** `plzdiagram` checks that the file follows the format, follows the rules for its diagram type, and connects correctly (for example, links to parts that don't exist, wrong connection points, or settings that clash). When a check fails, it returns a clear error so the agent can fix the file on its own.
+3. **Deterministic Layout.** Once the file passes, layout code made for that diagram type places each part, attaches the connections, positions the labels, and draws lines that don't run into each other.
+4. **Schema Output and Rendering.** The result is a JSON layout file. You can open it in the built-in viewer to explore in 2D or 3D and export images, or use it in other tools.
 
 ## Interfaces
 
 | Category | Interface | Functionality |
 | --- | --- | --- |
-| **Input** | **Python Library** | Programmatic API for constructing, loading, validating, and laying out diagram specifications inside agent workflows and scripts. |
-| **Input** | **CLI** | Command-line interface for validating specifications, emitting resolved schemas, and triggering exports from local or automated workflows. |
-| **Output** | **Resolved Layout Schema** | Deterministic JSON representation containing validated semantic elements alongside computed coordinates, bounds, ports, and routed edges. |
-| **Output** | **Custom Rendering App** | Interactive browser-based 2D and 3D viewer supporting pan, zoom, camera navigation, and element inspection, with export to SVG and PNG. |
+| **Input** | **Python Library** | Python code for building, loading, checking, and laying out diagrams from agents and scripts. |
+| **Input** | **CLI** | Terminal commands for checking diagram files, creating layout files, and exporting images, by hand or in automated jobs. |
+| **Output** | **Resolved Layout Schema** | A JSON file, the same every run, with the checked parts plus their positions, sizes, connection points, and line paths. |
+| **Output** | **Custom Rendering App** | A 2D and 3D viewer in the browser where you can pan, zoom, move the camera, and click parts for details, with export to SVG and PNG. |
 
 ## Supported Domains
 
-`plzdiagram` is organized around extensible domain packs, each supplying prebuilt component catalogs, validation rules, and tailored layout behavior.
+`plzdiagram` is built from add-on packs, one per diagram type. Each pack comes with ready-made parts, its own checks, and its own layout rules.
 
 | Domain | Scope |
 | --- | --- |
-| **Electrical** | Circuit schematics with typed electronic components, labeled pins and ports, and orthogonal wire routing that avoids collisions and ambiguous junctions. |
-| **Flowchart** | Directed process and logic diagrams with standard node shapes, decision branches, labeled transitions, and hierarchical flow layout. |
-| **Math** | Graphs, geometric constructions, and coordinate planes on a simpler, lightweight scale inspired by Manim for clean mathematical visualization. |
+| **Electrical** | Circuit diagrams with electronic parts, labeled pins, and straight, right-angled wires that don't overlap or cross in confusing ways. |
+| **Flowchart** | Step-by-step process diagrams with standard shapes, yes/no branches, labeled arrows, and a clear top-to-bottom flow. |
+| **Math** | Graphs, geometry drawings, and coordinate grids, a simpler take inspired by Manim, for clean math visuals. |
 
 ## License
 
