@@ -1,0 +1,13 @@
+{
+  "domain": "example",
+  "title": "Hello plzdiagram",
+  "nodes": [
+    {"id": "idea",  "type": "box", "label": "Idea"},
+    {"id": "plan",  "type": "box", "label": "Plan"},
+    {"id": "build", "type": "box", "label": "Build"}
+  ],
+  "edges": [
+    {"from": "idea", "to": "plan"},
+    {"from": "plan", "to": "build"}
+  ]
+}
