@@ -78,8 +78,8 @@ plzdiagram validate examples/hello.json
 ## Rules
 
 - Never push to `main`. Branch as `yourname/short-topic`, open a pull request.
-- `main` is protected: 1 approving review plus passing checks `tests (3.11)` and
-  `tests (3.12)`.
+- `main` is protected: changes go in by pull request, and checks `tests (3.11)` and
+  `tests (3.12)` must pass. No approving review is required.
 - Small PRs: one task or less. Add or update tests with every change.
 - Keep README honest about what is built vs planned.
 - The repo uses **SHA-256** object hashes. Clone fresh (Git 2.30+ needed). CI checks out
