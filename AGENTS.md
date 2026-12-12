@@ -20,6 +20,7 @@ Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
   and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
   (`unknown_port`). The electrical catalog defines pins and typed properties for the first 11 parts.
+  Rust checks voltmeter paths and ammeter placement after pin validation.
 - Electrical series-loop layout (`electrical::layout::layout`): one battery upright on
   the left, two-pin parts clockwise around a grid rectangle, right-angle wires. Anything
   else (branches, dangling parts, two batteries) returns `unsupported_topology`.

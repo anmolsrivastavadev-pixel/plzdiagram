@@ -35,5 +35,23 @@ Battery voltage is the total voltage. Meter mode is `dc` or `ac`. See the
 
 List distinct component IDs along the measured path from the positive probe
 to the negative probe. The list describes intent. Create the wires separately
-in `edges`. This catalog checks property shape and pin names. Verification
-of the actual meter path is separate work.
+in `edges`. Rust checks meter wiring after validating the properties and pins.
+
+## Meter wiring
+
+Use explicit pins on the measured components and meters. Whole-node
+references never substitute for a specific pin. Wires are undirected.
+Connected wires form one net, including branches at shared pins.
+
+- A voltmeter spans two distinct nets. Follow the named two-pin components
+  from the positive probe to the negative probe without revisiting a net.
+  Another voltmeter cannot form a step. An open switch still has two pins
+  and can be measured.
+- An ammeter sits in a wire. Both leads need another terminal and at least
+  one end must be unbranched. Voltage probes do not count as branches.
+  A direct bridge across a two-pin part fails the series check.
+
+In the example, shorten `across` to `["R1"]` while leaving the leads in place.
+The CLI reports `not_parallel` at `/nodes/4/props/across`. Move
+`V1.negative` to `R1.b` to measure just R1. These checks verify local
+connectivity and do not calculate current or voltage.
