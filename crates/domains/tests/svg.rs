@@ -109,3 +109,23 @@ fn xml_character_checks_cover_attributes_and_unicode_labels() {
     assert_eq!(issue.path, "/spec/nodes/0/type");
     assert_eq!(issue.code, "invalid_xml_character");
 }
+
+#[test]
+fn values_use_engineering_units_and_respect_display_text() {
+    let mut scene = example();
+    for node in &mut scene.spec.nodes {
+        node.label = None;
+    }
+    let text = svg(&scene);
+    assert!(text.contains(">9 V</text>"));
+    assert!(text.contains(">R1 470 Ω</text>"));
+    assert!(text.contains(">D1 red</text>"));
+    scene.spec.nodes[1].label = Some("R1 1 kΩ".into());
+    assert!(svg(&scene).contains(">R1 1 kΩ</text>"));
+    scene.spec.nodes[1].kind = "capacitor".into();
+    scene.spec.nodes[1].label = None;
+    scene.spec.nodes[1]
+        .props
+        .insert("capacitance_f".into(), serde_json::json!(1e-7));
+    assert!(svg(&scene).contains(">R1 100 nF</text>"));
+}
