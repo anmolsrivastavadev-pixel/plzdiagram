@@ -1,0 +1,111 @@
+use std::{env, fs};
+
+use plzdiagram_core::{ExportFormat, Exporter, Geometry, ResolvedLayout};
+use plzdiagram_domains::electrical::{layout::layout, svg::SvgExporter};
+
+const GOLDEN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../examples/electrical/series-loop.svg"
+);
+
+fn example() -> ResolvedLayout {
+    let json = include_str!("../../../examples/electrical/series-loop.json");
+    layout(&serde_json::from_str(json).unwrap()).unwrap()
+}
+
+fn svg(layout: &ResolvedLayout) -> String {
+    let bytes = SvgExporter.export(layout, ExportFormat::Svg).unwrap();
+    String::from_utf8(bytes).unwrap()
+}
+
+/// Regenerate with `UPDATE_GOLDEN=1 cargo test --locked`, then look at the SVG before committing.
+#[test]
+fn example_matches_golden_file() {
+    let actual = svg(&example());
+    if env::var("UPDATE_GOLDEN").as_deref() == Ok("1") {
+        fs::write(GOLDEN, &actual).unwrap();
+    }
+    let expected = fs::read_to_string(GOLDEN).expect("golden file; run with UPDATE_GOLDEN=1");
+    // A Windows checkout may turn line endings into CRLF.
+    assert_eq!(actual, expected.replace("\r\n", "\n"));
+    assert_eq!(
+        actual,
+        svg(&example()),
+        "output must be byte-identical every time"
+    );
+}
+
+#[test]
+fn one_wire_per_edge_and_one_group_per_node_ending_on_pins() {
+    let layout = example();
+    let Geometry::Plane(scene) = &layout.geometry else {
+        panic!("expected a 2d scene");
+    };
+    let svg = svg(&layout);
+    assert_eq!(
+        svg.matches(r#"<g class="part""#).count(),
+        layout.spec.nodes.len()
+    );
+    for node in &layout.spec.nodes {
+        assert!(svg.contains(&format!(r#"data-node="{}""#, node.id)));
+    }
+    // The wires come first; polylines after them belong to symbols.
+    let wire_group = &svg[..svg.find("</g>").unwrap()];
+    let wires: Vec<Vec<[f64; 2]>> = wire_group
+        .split("<polyline points=\"")
+        .skip(1)
+        .map(|rest| {
+            let pair = |p: &str| {
+                p.split(',')
+                    .map(|v| v.parse().unwrap())
+                    .collect::<Vec<f64>>()
+            };
+            let points = &rest[..rest.find('"').unwrap()];
+            points
+                .split(' ')
+                .map(|p| pair(p).try_into().unwrap())
+                .collect()
+        })
+        .collect();
+    assert_eq!(wires.len(), layout.spec.edges.len());
+    let pin = |endpoint: &str| {
+        let (id, port) = endpoint.split_once('.').unwrap();
+        scene.nodes[id].ports[port]
+    };
+    for (edge, wire) in layout.spec.edges.iter().zip(&wires) {
+        assert_eq!(wire.first(), Some(&pin(&edge.from)));
+        assert_eq!(wire.last(), Some(&pin(&edge.to)));
+    }
+}
+
+#[test]
+fn unknown_types_get_a_plain_box_and_labels_are_escaped() {
+    let mut layout = example();
+    layout.spec.nodes[1].kind = "capacitor".into();
+    layout.spec.nodes[1].label = Some("<C1 & co>".into());
+    let svg = svg(&layout);
+    let group = &svg[svg.find(r#"data-type="capacitor""#).unwrap()..];
+    let group = &group[..group.find("</g>").unwrap()];
+    assert!(group.contains("<rect "));
+    assert!(group.contains("&lt;C1 &amp; co&gt;"));
+}
+
+#[test]
+fn png_is_not_supported_yet() {
+    let issue = SvgExporter
+        .export(&example(), ExportFormat::Png)
+        .unwrap_err();
+    assert_eq!(issue.code, "unsupported_format");
+    assert!(issue.hint.contains("Svg"));
+}
+
+#[test]
+fn xml_character_checks_cover_attributes_and_unicode_labels() {
+    let mut layout = example();
+    layout.spec.nodes[0].label = Some("Ω\t💡\n".into());
+    assert!(svg(&layout).contains("Ω\t💡\n"));
+    layout.spec.nodes[0].kind.push('\u{ffff}');
+    let issue = SvgExporter.export(&layout, ExportFormat::Svg).unwrap_err();
+    assert_eq!(issue.path, "/spec/nodes/0/type");
+    assert_eq!(issue.code, "invalid_xml_character");
+}
