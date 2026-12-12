@@ -19,11 +19,11 @@ read the errors and correct its own spec in a loop. Each issue has a `code`, a `
 Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
   and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
-  (`unknown_port`). The electrical catalog defines pins for battery, resistor and LED.
+  (`unknown_port`). The electrical catalog defines pins and typed properties for the first 11 parts.
 - Electrical series-loop layout (`electrical::layout::layout`): one battery upright on
   the left, two-pin parts clockwise around a grid rectangle, right-angle wires. Anything
   else (branches, dangling parts, two batteries) returns `unsupported_topology`.
-  Not yet wired into `Builtin::engine`, Python, the CLI or the desktop app.
+  Not yet wired into `Builtin::engine`, Python, the Python CLI or the desktop app.
 - Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).
   Rust `render` supports SVG, PNG, PDF and resolved layout JSON. The drawing
   formats share `electrical::svg`. Keep the default SVG byte-stable against
@@ -62,16 +62,16 @@ removed when the core moved to Rust.
 
 ```
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
-                   Exporter traits, bin/schemas.rs (writes schemas/)
-crates/domains/    Rust: built-in catalogs, domain-aware validation, electrical/layout.rs
-                   and svg.rs, shared SVG canvas
+                   Exporter traits
+crates/domains/    Rust: built-in catalogs and validation, electrical/layout.rs and svg.rs,
+                   shared SVG canvas, bin/schemas.rs (writes schemas/)
 crates/export/     Rust: export options, native encoders, file output and bin/render.rs
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
 python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
-examples/          hello.json, electrical/series-loop.json (+ .svg golden file)
+examples/          hello.json, electrical/meters.json, electrical/series-loop.json (+ .svg golden file)
 tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```
 

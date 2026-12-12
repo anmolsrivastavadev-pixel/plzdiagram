@@ -79,6 +79,9 @@ fn sizing_letterboxing_and_alpha() {
 
 #[test]
 fn json_round_trips_both_contracts_and_metadata() {
+    let options = ExportOptions::default();
+    let sample = include_bytes!("../../../examples/electrical/series-loop.layout.json");
+    assert_eq!(options.export(&example(), LayoutJson).unwrap(), sample);
     for scene in [
         example(),
         serde_json::from_str(include_str!("../../../tests/contracts/plane.json")).unwrap(),
