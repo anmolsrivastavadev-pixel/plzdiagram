@@ -168,14 +168,40 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
 
     let mut first_use = BTreeMap::new();
     let mut branches = Vec::new();
+    let nodes: BTreeMap<_, _> = spec
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.id.as_str(), i))
+        .collect();
+    let mut seen = BTreeMap::new();
     let mut wires = Vec::new();
     for (e, edge) in spec.edges.iter().enumerate() {
+        let mut endpoints = [edge.from.as_str(), edge.to.as_str()];
+        endpoints.sort_unstable();
+        if endpoints[0] == endpoints[1] {
+            issues.push(unsupported(
+                format!("/edges/{e}/to"),
+                format!("Wire starts and ends on '{}'.", edge.from),
+                "Connect two different pins or remove this wire.",
+            ));
+            continue;
+        }
+        if let Some(first) = seen.get(&endpoints) {
+            issues.push(unsupported(
+                format!("/edges/{e}"),
+                format!("This wire repeats the connection at /edges/{first}."),
+                "Remove the repeated wire.",
+            ));
+            continue;
+        }
+        seen.insert(endpoints, e);
         let mut wire = [(0, 0); 2];
         for (end, field, endpoint) in [(0, "from", &edge.from), (1, "to", &edge.to)] {
             let path = format!("/edges/{e}/{field}");
             // Validation has already checked the node and any named port.
             let (id, port) = endpoint.split_once('.').unwrap_or((endpoint, ""));
-            let node = spec.nodes.iter().position(|n| n.id == id).unwrap();
+            let node = nodes[id];
             let Some(p) = ports[node].iter().position(|name| name == port) else {
                 if !ports[node].is_empty() {
                     let message = format!("Endpoint '{endpoint}' does not name a pin of '{id}'.");
@@ -264,6 +290,23 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
     }
     if !issues.is_empty() {
         return Err(issues);
+    }
+    // Every pin is wired, so N wires for N two-pin parts means exactly one wire per pin.
+    if circuit.wires.len() == spec.nodes.len() {
+        let mut peer = vec![(0, 0); 2 * spec.nodes.len()];
+        for &[a, b] in &circuit.wires {
+            peer[2 * a.0 + a.1] = b;
+            peer[2 * b.0 + b.1] = a;
+        }
+        let mut parts = Vec::with_capacity(links.len());
+        let mut pin = peer[2 * battery];
+        while pin.0 != battery {
+            parts.push(Tree::Part(pin.0, pin.1));
+            pin = peer[2 * pin.0 + (1 - pin.1)];
+        }
+        if parts.len() == links.len() {
+            return Ok(Tree::Series(parts));
+        }
     }
     while merge_parallel(&mut links) || merge_series(&mut links, [pos, neg]) {}
     let spans = |e: &[usize; 2]| e.contains(&pos) && e.contains(&neg);
@@ -440,12 +483,10 @@ impl Sheet<'_> {
             by_net.insert(self.circuit.net(from), (from, route));
             from = (to.0, 1 - to.1);
         }
-        let route = |&[a, b]: &[Pin; 2]| {
+        let route = |&[a, _]: &[Pin; 2]| {
             let (first, route) = &by_net[&self.circuit.net(a)];
             let mut route = route.clone();
-            if a == b {
-                route = vec![pins[&a].0];
-            } else if *first != a {
+            if *first != a {
                 route.reverse();
             }
             route
