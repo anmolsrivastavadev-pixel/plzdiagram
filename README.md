@@ -32,8 +32,8 @@ a desktop viewer or another application can draw. The agent handles prompts
 and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
-duplicate node IDs, missing node references and electrical pin names. The desktop project builds
-a minimal window. Layout, domain rules, drawing, inspection, and SVG and PNG
+duplicate node IDs, missing node references and electrical pins and properties. The desktop project builds
+a minimal window. Layout, additional domain rules, drawing, inspection, and SVG and PNG
 export are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
@@ -42,7 +42,7 @@ are hand-written interface examples.
 | Location | Responsibility |
 | --- | --- |
 | [Rust core](crates/core/src) | Input and layout types, common validation, domain and export interfaces |
-| [Built-in domains](crates/domains/src) | Reserved modules for catalogs, domain constraints, and layout |
+| [Built-in domains](crates/domains/src) | Electrical catalog, validation and schema generation |
 | [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plzdiagram` command in one wheel |
 | [Desktop app](apps/desktop) | Tauri 2 shell, TypeScript viewer interfaces and Vite build |
 | [Schemas](schemas) | Generated JSON Schema contracts for agents and external consumers |
@@ -91,8 +91,7 @@ An edge endpoint can name a whole node or one of its ports. In the
 has `a` and `b`, and `led` has `anode` and `cathode`. Pin names are
 case-sensitive. For example, if a wire names `light.positive` on an LED,
 the checker points to that wire's `from` or `to` field and lists
-`light.anode` and `light.cathode` as replacements. Electrical types without
-defined pins can be referenced by node ID. Domains without a catalog still
+`light.anode` and `light.cathode` as replacements. Use the `custom` placeholder for a whole-node connection without pins. Domains without a catalog still
 accept nonempty port names.
 
 **Migration** — `validate(json_text)` replaces the prototype `Diagram` and
@@ -138,7 +137,7 @@ x64, Apple Silicon and Intel macOS.
 
 ## Planned domains
 
-Electrical circuits come first. The other domains wait until circuits work
+See the [electrical input guide](schemas/electrical.md) and [meter example](examples/electrical/meters.json). The other domains wait until circuits work
 end to end.
 
 | Domain | Intended scope |

@@ -1,24 +1,145 @@
-use std::sync::LazyLock;
-
-use plzdiagram_core::Component;
+//! Electrical input checks. Layout is still independent of validation.
+pub mod catalog;
+pub use catalog::CATALOG;
+use plzdiagram_core::{DiagramSpec, Issue, Node};
+use serde_json::Value;
+use std::collections::BTreeSet;
 
 use crate::Builtin;
+use catalog::{Argument, PARTS, Part};
 
 pub const DOMAIN: Builtin = Builtin {
     id: "electrical",
     engine: None,
 };
 
-pub static CATALOG: LazyLock<Vec<Component>> = LazyLock::new(|| {
-    [
-        ("battery", ["positive", "negative"]),
-        ("resistor", ["a", "b"]),
-        ("led", ["anode", "cathode"]),
-    ]
-    .into_iter()
-    .map(|(kind, ports)| Component {
-        kind: kind.into(),
-        ports: ports.into_iter().map(String::from).collect(),
-    })
-    .collect()
-});
+pub const ID_PATTERN: &str = "^[A-Za-z0-9_-]+$";
+pub const ENDPOINT_PATTERN: &str = r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?$";
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+}
+
+fn issue(
+    code: &'static str,
+    path: String,
+    message: impl Into<String>,
+    hint: impl Into<String>,
+) -> Issue {
+    Issue {
+        code,
+        path,
+        message: message.into(),
+        hint: hint.into(),
+    }
+}
+
+pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
+    for (index, node) in spec.nodes.iter().enumerate() {
+        if !valid_id(&node.id) {
+            issues.push(issue(
+                "invalid_id",
+                format!("/nodes/{index}/id"),
+                format!("Invalid electrical ID '{}'.", node.id),
+                "Use one or more ASCII letters, digits, underscores or hyphens.",
+            ));
+        }
+        if let Some(part) = PARTS.iter().find(|p| p.kind == node.kind) {
+            check_props(index, node, part, issues);
+        } else {
+            let kinds = PARTS.iter().map(|p| p.kind).collect::<Vec<_>>().join(", ");
+            issues.push(issue(
+                "unknown_component",
+                format!("/nodes/{index}/type"),
+                format!("Unknown component '{}'.", node.kind),
+                format!("Choose one of {kinds}."),
+            ));
+        }
+    }
+}
+
+fn check_props(index: usize, node: &Node, part: &Part, issues: &mut Vec<Issue>) {
+    let base = format!("/nodes/{index}/props");
+    for key in node.props.keys() {
+        if !part.props.iter().any(|(name, _)| *name == key) {
+            let escaped = key.replace('~', "~0").replace('/', "~1");
+            let allowed = part.props.iter().map(|(name, _)| *name).collect::<Vec<_>>();
+            let hint = if allowed.is_empty() {
+                "Remove it.".into()
+            } else {
+                format!("Use {} or remove it.", allowed.join(", "))
+            };
+            issues.push(issue(
+                "unknown_property",
+                format!("{base}/{escaped}"),
+                format!("'{}' does not accept '{key}'.", node.kind),
+                hint,
+            ));
+        }
+    }
+    for &(name, arg) in part.props {
+        let path = format!("{base}/{name}");
+        let Some(value) = node.props.get(name) else {
+            if matches!(arg, Argument::Across) {
+                issues.push(issue(
+                    "missing_property",
+                    path,
+                    format!("Missing required property '{name}'."),
+                    arg.hint(),
+                ));
+            }
+            continue;
+        };
+        if matches!(arg, Argument::Across)
+            && let Some(items) = value.as_array().filter(|items| !items.is_empty())
+        {
+            let mut seen = BTreeSet::new();
+            for (i, item) in items.iter().enumerate() {
+                if !item.as_str().is_some_and(|s| valid_id(s) && seen.insert(s)) {
+                    issues.push(issue(
+                        "invalid_property",
+                        format!("{path}/{i}"),
+                        "Expected a distinct component ID.",
+                        arg.hint(),
+                    ));
+                }
+            }
+        } else if !arg.accepts(value) {
+            issues.push(issue(
+                "invalid_property",
+                path,
+                format!("Invalid value for '{name}'."),
+                arg.hint(),
+            ));
+        }
+    }
+}
+
+impl Argument {
+    fn accepts(self, value: &Value) -> bool {
+        match self {
+            Self::Number => value.is_number(),
+            Self::Positive => value.as_f64().is_some_and(|n| n > 0.0),
+            Self::NonNegative => value.as_f64().is_some_and(|n| n >= 0.0),
+            Self::Count => value.as_f64().is_some_and(|n| n >= 1.0 && n.fract() == 0.0),
+            Self::Fraction => value.as_f64().is_some_and(|n| (0.0..=1.0).contains(&n)),
+            Self::Choice(choices) => value.as_str().is_some_and(|s| choices.contains(&s)),
+            Self::Across => false, // Lists get per-item checks above.
+        }
+    }
+
+    fn hint(self) -> String {
+        match self {
+            Self::Number => "Supply a number in the indicated unit.",
+            Self::Positive => "Supply a number greater than zero.",
+            Self::NonNegative => "Supply a number greater than or equal to zero.",
+            Self::Count => "Supply a positive integer.",
+            Self::Fraction => "Supply a fraction between 0 and 1 inclusive.",
+            Self::Choice(choices) => return format!("Choose one of {}.", choices.join(", ")),
+            Self::Across => "List distinct component IDs along the measured path from the positive probe to the negative probe, e.g. [\"R1\"].",
+        }.into()
+    }
+}

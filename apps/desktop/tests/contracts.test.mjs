@@ -18,3 +18,16 @@ test("2D and 3D layouts require consistent coordinate dimensions", () => {
   assert.ok(accepts(read("tests/contracts/space.json")));
   assert.ok(!accepts(read("tests/contracts/invalid.json")));
 });
+
+test("electrical inputs require typed properties and valid endpoint syntax", () => {
+  const accepts = new Ajv2020().compile(read("schemas/spec.schema.json"));
+  const spec = read("examples/electrical/meters.json");
+  assert.ok(accepts(spec));
+  spec.edges[0].from = "B1.";
+  assert.ok(!accepts(spec));
+  spec.edges[0].from = "B1.positive";
+  spec.nodes[4].props.across = ["R1"];
+  assert.ok(accepts(spec));
+  delete spec.nodes[4].props.across;
+  assert.ok(!accepts(spec));
+});

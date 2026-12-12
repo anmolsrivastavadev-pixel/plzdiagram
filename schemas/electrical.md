@@ -1,0 +1,39 @@
+# Electrical JSON inputs
+
+Use `"domain": "electrical"` with the shared `0.1-draft` format.
+[Try the example](../examples/electrical/meters.json) with
+`plzdiagram validate examples/electrical/meters.json`. Success prints `[]`.
+
+A node needs a unique `id` and a catalog `type`. Use ASCII letters, digits,
+underscores and hyphens for IDs. Use `label` for display text such as `4.7 kΩ`.
+A wire can name a whole node or a case-sensitive pin such as `B1.positive`.
+Use named pins to specify an unambiguous circuit. Reuse a pin to branch.
+
+| Type | Pins | Accepted properties |
+| --- | --- | --- |
+| battery | positive, negative | voltage_v, cells, capacity_ah, internal_resistance_ohm |
+| resistor | a, b | resistance_ohm, power_w, tolerance |
+| capacitor | a, b | capacitance_f, rated_voltage_v, tolerance |
+| inductor | a, b | inductance_h, resistance_ohm, tolerance |
+| switch | a, b | state (open or closed) |
+| lamp | a, b | voltage_v, power_w, resistance_ohm |
+| led | anode, cathode | color, forward_voltage_v, current_a |
+| diode | anode, cathode | forward_voltage_v, rated_current_a |
+| ground | gnd | symbol (earth, chassis or signal) |
+| ammeter | positive, negative | mode, range_a, reading_a, internal_resistance_ohm |
+| voltmeter | positive, negative | across (required), mode, range_v, reading_v, input_resistance_ohm |
+
+The existing `custom` placeholder has no pins or properties. Use its ID alone.
+Properties go in `props`. Omit unknown quantities. Use numbers in the named
+unit, e.g. `"capacitance_f": 1e-7` for 100 nF and `"tolerance": 0.05` for 5%.
+Battery voltage is the total voltage. Meter mode is `dc` or `ac`. See the
+[generated schema](spec.schema.json) for all ranges and choices.
+
+```json
+{"id":"V1","type":"voltmeter","props":{"across":["R1","R2"],"range_v":10}}
+```
+
+List distinct component IDs along the measured path from the positive probe
+to the negative probe. The list describes intent. Create the wires separately
+in `edges`. This catalog checks property shape and pin names. Verification
+of the actual meter path is separate work.
