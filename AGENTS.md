@@ -12,15 +12,14 @@ layout that a viewer or another app can draw.
 
 The validator is the heart of it. Every problem it reports should say **what** is wrong,
 **where** (a JSON Pointer such as `/edges/0/to`), and **how to fix it**, so an agent can
-read the errors and correct its own spec in a loop. Today issues have a `code`, a `path`
-and a `message`, but no fix hint yet (for example, `unknown_node` does not list the
-valid node IDs). New errors should include one.
+read the errors and correct its own spec in a loop. Each issue has a `code`, a `path`, a `message`, and a repair `hint`.
 
 ## Status: what is built vs planned
 
 Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
-  and unknown edge endpoints (`unknown_node`). Port names after the dot are unchecked.
+  and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
+  (`unknown_port`). The electrical catalog defines pins for battery, resistor and LED.
 - Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]` and the
   `plzdiagram validate spec.json` command (prints a JSON list; exit 0 ok, 1 issues,
   2 unreadable or malformed input).
@@ -54,7 +53,7 @@ removed when the core moved to Rust.
 ```
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
                    Exporter traits, bin/schemas.rs (writes schemas/)
-crates/domains/    Rust: reserved domains (flowchart, electrical, math), no engines yet
+crates/domains/    Rust: built-in catalogs and domain-aware validation, no engines yet
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
 python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),

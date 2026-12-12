@@ -4,7 +4,7 @@ mod model;
 mod validate;
 
 pub use model::*;
-pub use validate::{Issue, validate};
+pub use validate::{Issue, validate, validate_with_catalog};
 
 /// Each built-in domain supplies its own catalog, constraints, and layout engine.
 pub trait Domain: Send + Sync {
