@@ -130,3 +130,15 @@ fn circuits_that_are_not_one_series_loop_are_rejected() {
         );
     }
 }
+
+#[test]
+fn a_part_type_outside_the_catalog_is_an_unknown_component() {
+    let spec = circuit("B1:battery X1:widget", "B1.positive-X1 X1-B1.negative");
+    let issues = layout(&spec).unwrap_err();
+    let issue = issues
+        .iter()
+        .find(|i| i.code == "unknown_component")
+        .unwrap_or_else(|| panic!("{issues:#?}"));
+    assert_eq!(issue.path, "/nodes/1/type");
+    assert!(issue.hint.contains("battery"));
+}
