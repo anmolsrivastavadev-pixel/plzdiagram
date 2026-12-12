@@ -121,9 +121,71 @@ pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
     if !issues.is_empty() {
         return Err(issues);
     }
-    let circuit = connect(spec)?;
+    let mut circuit = connect(spec)?;
+    // A ground reference is a tap, not a series element. Remove its wire
+    // during reduction, retaining the original indices for diagnostics.
+    let mut ground = None;
+    for (i, node) in spec
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.kind == "ground")
+    {
+        let pin = (i, 0);
+        let wires: Vec<_> = circuit
+            .wires
+            .iter()
+            .enumerate()
+            .filter(|(_, w)| w.contains(&pin))
+            .collect();
+        let negative = (circuit.battery, 1);
+        if ground.is_some() || wires.len() != 1 || !wires[0].1.contains(&negative) {
+            let source = &spec.nodes[circuit.battery].id;
+            return Err(vec![unsupported(
+                format!("/nodes/{i}"),
+                format!("Ground '{}' needs a single battery return tap.", node.id),
+                &format!(
+                    "Keep one ground and connect '{}.gnd' only to '{source}.negative'.",
+                    node.id
+                ),
+            )]);
+        }
+        let index = wires[0].0;
+        ground = Some((index, circuit.wires.remove(index)[0] == pin, node));
+    }
     let tree = reduce(spec, &circuit)?;
-    Ok(place(spec, &circuit, &tree))
+    let mut result = place(spec, &circuit, &tree);
+    if let Some((index, reversed, node)) = ground
+        && let Geometry::Plane(scene) = &mut result.geometry
+    {
+        let source = &spec.nodes[circuit.battery].id;
+        let start = scene.nodes[source].ports["negative"];
+        let y = scene
+            .routes
+            .iter()
+            .flatten()
+            .map(|p| p[1])
+            .fold(start[1], f64::max)
+            + GRID;
+        let end = [start[0], y];
+        scene.nodes.insert(
+            node.id.clone(),
+            Placement {
+                min: [start[0] - HALF_SHORT, y],
+                max: [start[0] + HALF_SHORT, y + 2.0 * GRID],
+                ports: BTreeMap::from([("gnd".into(), end)]),
+            },
+        );
+        scene.routes.insert(
+            index,
+            if reversed {
+                vec![end, start]
+            } else {
+                vec![start, end]
+            },
+        );
+    }
+    Ok(result)
 }
 
 fn unsupported(path: String, message: String, fix: &str) -> Issue {
@@ -156,6 +218,7 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
                     hint,
                 });
             }
+            Some(1) if kind == "ground" => {}
             Some(2) if kind != SOURCE || batteries.is_empty() => {}
             Some(2) => {
                 let message = format!(
@@ -283,6 +346,9 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
     let mut issues = Vec::new();
     let mut links = Vec::new();
     for (i, node) in spec.nodes.iter().enumerate() {
+        if node.kind == "ground" {
+            continue;
+        }
         let [a, b] = ends(i);
         if a != b {
             links.extend((i != battery).then_some(([a, b], Tree::Part(i, 0))));
@@ -296,7 +362,7 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
         return Err(issues);
     }
     // Every pin is wired, so N wires for N two-pin parts means exactly one wire per pin.
-    if circuit.wires.len() == spec.nodes.len() {
+    if circuit.wires.len() == links.len() + 1 {
         let mut peer = vec![(0, 0); 2 * spec.nodes.len()];
         for &[a, b] in &circuit.wires {
             peer[2 * a.0 + a.1] = b;
