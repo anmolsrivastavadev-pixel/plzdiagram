@@ -20,15 +20,18 @@ valid node IDs). New errors should include one.
 
 Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
-  and unknown edge endpoints (`unknown_node`). Port names after the dot are unchecked.
+  and unknown edge endpoints (`unknown_node`).
+- Rust domains: electrical input catalog, pin, property and meter checks.
+  Use `plzdiagram_domains::validate` for common and domain validation.
+  See `schemas/electrical.md` for the format.
 - Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]` and the
   `plzdiagram validate spec.json` command (prints a JSON list; exit 0 ok, 1 issues,
   2 unreadable or malformed input).
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that opens a minimal window.
 
-Planned, not built: layout, domain rules, drawing in the viewer, SVG and PNG export.
-`crates/domains` reserves `flowchart`, `electrical` and `math`, all with no engine.
+Planned, not built: layout, drawing in the viewer, SVG and PNG export.
+`flowchart` and `math` are reserved. No domain has a layout engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader, `render` command and MCP placeholder were
 removed when the core moved to Rust.
@@ -53,14 +56,14 @@ removed when the core moved to Rust.
 
 ```
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
-                   Exporter traits, bin/schemas.rs (writes schemas/)
-crates/domains/    Rust: reserved domains (flowchart, electrical, math), no engines yet
+                   Exporter traits
+crates/domains/    Rust: electrical catalog and rules, bin/schemas.rs (writes schemas/)
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
 python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
-schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
-examples/          hello.json
+schemas/           generated schemas, electrical input guide and component reference
+examples/          hello.json, electrical/*.json
 tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```
 

@@ -15,5 +15,5 @@ class Issue:
 
 
 def validate(spec_json: str) -> list[Issue]:
-    """Return connectivity issues. Malformed specifications raise ValueError."""
+    """Return structural and domain issues. Malformed specifications raise ValueError."""
     return [Issue(*fields) for fields in _native.validate_json(spec_json)]

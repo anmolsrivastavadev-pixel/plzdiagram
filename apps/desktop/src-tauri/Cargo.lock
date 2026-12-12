@@ -2297,6 +2297,8 @@ name = "plzdiagram-domains"
 version = "0.0.1"
 dependencies = [
  "plzdiagram-core",
+ "schemars 1.2.3",
+ "serde_json",
 ]
 
 [[package]]

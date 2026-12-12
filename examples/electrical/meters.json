@@ -1,0 +1,22 @@
+{
+  "version": "0.1-draft",
+  "domain": "electrical",
+  "title": "Current through the loop and voltage across two resistors",
+  "nodes": [
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 9, "cells": 6}},
+    {"id": "A1", "type": "ammeter", "props": {"mode": "dc", "range_a": 0.1}},
+    {"id": "R1", "type": "resistor", "label": "100 Ω", "props": {"resistance_ohm": 100}},
+    {"id": "R2", "type": "resistor", "props": {"resistance_ohm": 200}},
+    {"id": "V1", "type": "voltmeter", "props": {"across": ["R1", "R2"], "range_v": 10}},
+    {"id": "J1", "type": "junction"}
+  ],
+  "edges": [
+    {"from": "B1.pos", "to": "A1.pos"},
+    {"from": "A1.neg", "to": "J1.pin"},
+    {"from": "J1.pin", "to": "R1.a"},
+    {"from": "R1.b", "to": "R2.a"},
+    {"from": "R2.b", "to": "B1.neg"},
+    {"from": "V1.pos", "to": "J1.pin"},
+    {"from": "V1.neg", "to": "B1.neg"}
+  ]
+}

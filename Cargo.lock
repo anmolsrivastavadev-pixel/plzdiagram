@@ -52,6 +52,8 @@ name = "plzdiagram-domains"
 version = "0.0.1"
 dependencies = [
  "plzdiagram-core",
+ "schemars",
+ "serde_json",
 ]
 
 [[package]]
@@ -59,6 +61,7 @@ name = "plzdiagram-python"
 version = "0.0.1"
 dependencies = [
  "plzdiagram-core",
+ "plzdiagram-domains",
  "pyo3",
  "serde_json",
 ]

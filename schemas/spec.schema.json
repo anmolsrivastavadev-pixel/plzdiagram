@@ -31,10 +31,20 @@
     }
   },
   "additionalProperties": false,
+  "if": {
+    "properties": {
+      "domain": {
+        "const": "electrical"
+      }
+    }
+  },
   "required": [
     "domain",
     "nodes"
   ],
+  "then": {
+    "$ref": "#/$defs/ElectricalSpec"
+  },
   "$defs": {
     "Edge": {
       "type": "object",
@@ -56,6 +66,2215 @@
       "required": [
         "from",
         "to"
+      ]
+    },
+    "ElectricalNode": {
+      "oneOf": [
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "internal_resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "voltage_v": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "cell"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "capacity_ah": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "cells": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "internal_resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "voltage_v": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "battery"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "voltage_v": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "dc_voltage_source"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "current_a": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "dc_current_source"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "frequency_hz": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "phase_deg": {
+                  "type": "number"
+                },
+                "rms_v": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "waveform": {
+                  "type": "string",
+                  "enum": [
+                    "sine",
+                    "square",
+                    "triangle",
+                    "sawtooth"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "ac_voltage_source"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "frequency_hz": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "phase_deg": {
+                  "type": "number"
+                },
+                "rms_a": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "waveform": {
+                  "type": "string",
+                  "enum": [
+                    "sine",
+                    "square",
+                    "triangle",
+                    "sawtooth"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "ac_current_source"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: out, ref.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "frequency_hz": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "offset_v": {
+                  "type": "number"
+                },
+                "peak_to_peak_v": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "waveform": {
+                  "type": "string",
+                  "enum": [
+                    "sine",
+                    "square",
+                    "triangle",
+                    "sawtooth"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "signal_generator"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "open_circuit_v": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "short_circuit_a": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "solar_cell"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: gnd.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "symbol": {
+                  "type": "string",
+                  "enum": [
+                    "earth",
+                    "chassis",
+                    "signal"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "ground"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pin.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "junction",
+                "terminal",
+                "test_point"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "power_w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "tolerance": {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "resistor"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                },
+                "power_w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "variable_resistor",
+                "rheostat"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, wiper, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                },
+                "resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "taper": {
+                  "type": "string",
+                  "enum": [
+                    "linear",
+                    "log"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "potentiometer"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "coefficient": {
+                  "type": "string",
+                  "enum": [
+                    "ntc",
+                    "ptc"
+                  ]
+                },
+                "resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "temperature_c": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "thermistor"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "illuminance_lx": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "ldr"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "capacitance_f": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "rated_voltage_v": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "tolerance": {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "capacitor",
+                "variable_capacitor"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "capacitance_f": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "rated_voltage_v": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "tolerance": {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "polarized_capacitor"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "inductance_h": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "tolerance": {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "inductor",
+                "solenoid"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: p1, p2, s1, s2.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "coupling": {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                },
+                "primary_turns": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "secondary_turns": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "transformer"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "frequency_hz": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "load_capacitance_f": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "crystal"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "impedance_ohm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "microphone"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "closed"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "switch"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "normal": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "closed"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "closed"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "push_button"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: common, a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "off",
+                    "b"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "spdt_switch"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: common1, a1, b1, common2, a2, b2.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "off",
+                    "b"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "dpdt_switch"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: coil1, coil2, common, no, nc.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "coil_voltage_v": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "energized",
+                    "released"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "relay"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "rated_current_a": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "intact",
+                    "blown"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "fuse"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "rated_current_a": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "closed",
+                    "tripped"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "circuit_breaker"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "power_w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "voltage_v": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "lamp",
+                "heater"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "dc",
+                    "ac"
+                  ]
+                },
+                "power_w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "speed_rpm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "voltage_v": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "motor",
+                "generator"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "frequency_hz": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "voltage_v": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "buzzer",
+                "bell"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "impedance_ohm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "power_w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "speaker"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: anode, cathode.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "forward_voltage_v": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rated_current_a": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "diode",
+                "schottky_diode",
+                "photodiode"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: anode, cathode.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "power_w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "zener_voltage_v": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "zener_diode"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: anode, cathode.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "color": {
+                  "type": "string",
+                  "enum": [
+                    "red",
+                    "orange",
+                    "yellow",
+                    "green",
+                    "blue",
+                    "violet",
+                    "white",
+                    "infrared",
+                    "ultraviolet"
+                  ]
+                },
+                "current_a": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "forward_voltage_v": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "led"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: base, collector, emitter.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "gain": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "npn",
+                "pnp"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: gate, drain, source.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "on_resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "threshold_v": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "nmos",
+                "pmos"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: gate, anode, cathode.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "rated_current_a": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "thyristor"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: non_inverting, inverting, out, vcc, vee.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "gain": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "op_amp",
+                "comparator"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: in, out, gnd.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "output_v": {
+                  "type": "number"
+                },
+                "rated_current_a": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "voltage_regulator"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: a, b, out.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "and_gate",
+                "or_gate",
+                "xor_gate",
+                "nand_gate",
+                "nor_gate",
+                "xnor_gate"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: in, out.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "not_gate",
+                "buffer"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins declared in props.pins.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "pins": {
+                  "description": "Names of the exposed pins on this IC.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "pins"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "ic"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type",
+            "props"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "across": {
+                  "description": "Component IDs along the measured path, ordered from positive to negative probe.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "input_resistance_ohm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "dc",
+                    "ac"
+                  ]
+                },
+                "range_v": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "reading_v": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "across"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "voltmeter"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type",
+            "props"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "across": {
+                  "description": "Component IDs along the measured path, ordered from positive to negative probe.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "range_ohm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "reading_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "across"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "ohmmeter"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type",
+            "props"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "across": {
+                  "description": "Component IDs along the measured path, ordered from positive to negative probe.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "seconds_per_div": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "volts_per_div": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "across"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "oscilloscope"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type",
+            "props"
+          ]
+        },
+        {
+          "description": "Pins: pos, neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "internal_resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "dc",
+                    "ac"
+                  ]
+                },
+                "range_a": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "reading_a": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "ammeter",
+                "galvanometer"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type"
+          ]
+        },
+        {
+          "description": "Pins: v_pos, v_neg, i_pos, i_neg.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "props": {
+              "type": "object",
+              "properties": {
+                "across": {
+                  "description": "Component IDs along the measured path, ordered from positive to negative probe.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "range_w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "reading_w": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "across"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "wattmeter"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type",
+            "props"
+          ]
+        }
+      ]
+    },
+    "ElectricalSpec": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "enum": [
+            "electrical"
+          ]
+        },
+        "edges": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to"
+            ]
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElectricalNode"
+          }
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "$ref": "#/$defs/Version",
+          "default": "0.1-draft"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "nodes"
       ]
     },
     "Node": {

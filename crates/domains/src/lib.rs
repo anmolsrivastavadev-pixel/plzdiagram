@@ -1,4 +1,4 @@
-//! Reserved domains. A catalog and solver become available together.
+//! Built-in validation is available independently of layout engines.
 
 pub mod electrical;
 pub mod flowchart;
@@ -10,6 +10,15 @@ pub struct Builtin {
 }
 
 pub const BUILTINS: [Builtin; 3] = [flowchart::DOMAIN, electrical::DOMAIN, math::DOMAIN];
+
+/// Run common validation first so every front end reports the same issues.
+pub fn validate(spec: &plzdiagram_core::DiagramSpec) -> Vec<plzdiagram_core::Issue> {
+    let mut issues = plzdiagram_core::validate(spec);
+    if spec.domain == electrical::DOMAIN.id {
+        electrical::validate(spec, &mut issues);
+    }
+    issues
+}
 
 #[cfg(test)]
 mod tests {

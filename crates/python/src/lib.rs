@@ -1,4 +1,5 @@
-use plzdiagram_core::{DiagramSpec, validate};
+use plzdiagram_core::DiagramSpec;
+use plzdiagram_domains::validate;
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 #[pyfunction]
