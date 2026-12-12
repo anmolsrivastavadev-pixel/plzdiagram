@@ -32,9 +32,9 @@ a desktop viewer or another application can draw. The agent handles prompts
 and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
-duplicate node IDs, missing node references and electrical pins and properties. The desktop project builds
-a minimal window. The Rust core can lay out a single electrical series loop
-and export SVG, PNG, vector PDF and resolved layout JSON. Python and the
+duplicate node IDs, missing node references and electrical pins, properties and meter wiring.
+The desktop project builds a minimal window. The Rust core can lay out electrical
+series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. Python and the
 desktop app do not expose rendering yet. Other layouts, additional domain rules, viewer
 drawing and inspection are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.

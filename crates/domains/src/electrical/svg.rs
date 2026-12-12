@@ -5,13 +5,11 @@ use std::fmt::Write;
 
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
-use super::CATALOG;
+use super::{CATALOG, LABEL_FONT as FONT, LABEL_GAP as GAP, label_width};
 use crate::svg::{Canvas, num};
 
 type Point = [f64; 2];
 
-const FONT: f64 = 10.0;
-const GAP: f64 = 4.0;
 const STROKE: &str = r#"fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round""#;
 
 /// Exports electrical layouts. Use plzdiagram-export for other output formats.
@@ -159,8 +157,8 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, padding:
     let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
     // Keep the original framing for short labels. Allow for wide glyphs and
     // descenders that extend beyond the nominal text box into the padding.
-    let count = text.chars().count() as f64;
-    let width = (count * FONT * 0.6).max(count * FONT * 1.1 + 2.0 - padding);
+    let full = label_width(text);
+    let width = (full * 0.6).max(full - padding);
     let half_height = (FONT / 2.0).max(FONT - padding);
     let (anchor, [x, y], left) = if x1 - x0 >= y1 - y0 {
         let at = [(x0 + x1) / 2.0, y0 - GAP - FONT / 2.0];

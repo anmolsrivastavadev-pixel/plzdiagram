@@ -218,3 +218,20 @@ fn file_api_infers_format_and_preserves_read_only_destinations() {
         .unwrap();
     assert!(std::fs::read(&path).unwrap().starts_with(b"<svg "));
 }
+
+#[test]
+fn parallel_circuit_exports_share_the_resolved_ladder() {
+    let json = include_str!("../../../examples/electrical/parallel.json");
+    let diagram = layout(&serde_json::from_str(json).unwrap()).unwrap();
+    let options = ExportOptions::default();
+    let bytes = options.export(&diagram, Png).unwrap();
+    let image = Pixmap::decode_png(&bytes).unwrap();
+    assert_eq!((image.width(), image.height()), (1002, 432));
+    let pdf = options.export(&diagram, Pdf).unwrap();
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 751.5 324]"));
+    let json = options.export(&diagram, LayoutJson).unwrap();
+    assert_eq!(json, serde_json::to_vec(&diagram).unwrap());
+    let svg = options.export(&diagram, Svg).unwrap();
+    let expected = include_str!("../../../examples/electrical/parallel.svg");
+    assert_eq!(String::from_utf8(svg).unwrap(), expected.replace("\r\n", "\n"));
+}

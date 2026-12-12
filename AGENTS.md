@@ -20,14 +20,18 @@ Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
   and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
   (`unknown_port`). The electrical catalog defines pins and typed properties for the first 11 parts.
-- Electrical series-loop layout (`electrical::layout::layout`): one battery upright on
-  the left, two-pin parts clockwise around a grid rectangle, right-angle wires. Anything
-  else (branches, dangling parts, two batteries) returns `unsupported_topology`.
+  Rust checks voltmeter paths and ammeter placement after pin validation.
+- Electrical series-parallel layout (`electrical::layout::layout`): pins joined by wires
+  form nets; parts reduce to a series/parallel tree between the battery's pins. A plain
+  series loop goes clockwise around a grid rectangle; parallel branches become a ladder
+  of upright rungs between rails, nested blocks included. Right-angle wires, one route
+  per spec edge. Bridges, dead ends, separate loops, shorted parts or battery, dangling
+  pins and extra batteries return `unsupported_topology`.
   Not yet wired into `Builtin::engine`, Python, the Python CLI or the desktop app.
 - Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).
   Rust `render` supports SVG, PNG, PDF and resolved layout JSON. The drawing
   formats share `electrical::svg`. Keep the default SVG byte-stable against
-  `examples/electrical/series-loop.svg`. Regenerate it with
+  `examples/electrical/series-loop.svg` and `parallel.svg`. Regenerate with
   `UPDATE_GOLDEN=1 cargo test --locked` and inspect the result before committing.
 - Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]` and the
   `plzdiagram validate spec.json` command (prints a JSON list; exit 0 ok, 1 issues,
@@ -35,7 +39,7 @@ Built:
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that opens a minimal window.
 
-Planned, not built: parallel branches (ladder rungs), other domains' layout, domain
+Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
 rules, drawing in the viewer, and `render` in the Python CLI. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
@@ -71,7 +75,7 @@ python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
-examples/          hello.json, electrical/meters.json, electrical/series-loop.json (+ .svg golden file)
+examples/          hello.json, electrical/meters.json, series-loop.json and parallel.json (+ .svg golden files)
 tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```
 

@@ -11,7 +11,7 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 cargo run --bin render -- examples/electrical/series-loop.json out.bin --format png --scale 2 --background '#eef6ff'
 ```
 
-The CLI reads an input spec and resolves an electrical series loop once.
+The CLI reads an input spec and resolves an electrical series-parallel circuit once.
 The library accepts a borrowed `ResolvedLayout` directly.
 
 ```rust

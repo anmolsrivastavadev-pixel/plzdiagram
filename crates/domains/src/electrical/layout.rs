@@ -1,12 +1,12 @@
-//! Series-loop layout: the battery stands upright on the left edge and the
-//! other parts sit clockwise around a rectangle on a fixed grid, joined by
-//! right-angle wires. Branches and separate loops are not supported yet.
+//! Series-parallel layout on a fixed grid, with right-angle wires and the battery
+//! upright on the left. A plain series loop goes clockwise around a rectangle. With
+//! parallel branches it becomes a ladder: rungs between an upper and a lower rail.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use plzdiagram_core::{DiagramSpec, Geometry, Issue, Placement, ResolvedLayout, Scene, Version};
 
-use super::CATALOG;
+use super::{CATALOG, LABEL_GAP, label_width};
 
 const GRID: f64 = 20.0;
 /// A part is 40 x 20 (20 x 40 when upright): half its long and short sides.
@@ -15,8 +15,9 @@ const HALF_SHORT: f64 = GRID / 2.0;
 /// Room for one part and the wire after it along a side of the loop.
 const SLOT: f64 = 4.0 * GRID;
 const SOURCE: &str = "battery";
-const HINT: &str = "Only series loops are supported for now: one battery and two-pin parts \
-                    joined in a single ring, with every pin on exactly one wire.";
+const HINT: &str = "Only series-parallel circuits are supported for now: one battery, two-pin \
+                    parts with every pin wired, joined in series or in parallel between the \
+                    battery's pins.";
 /// Direction of travel on each side, clockwise: left (going up), top, right, bottom.
 const TRAVEL: [Point; 4] = [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]];
 
@@ -29,24 +30,100 @@ struct Circuit {
     /// The two pins of each spec edge, `from` first.
     wires: Vec<[Pin; 2]>,
     battery: usize,
+    /// The net of each pin, at index `2 * node + port`.
+    nets: Vec<usize>,
 }
 
-/// One part reached while walking the loop: the pin we arrive at and the wire used.
-struct Step {
-    node: usize,
-    entry: usize,
-    wire: usize,
+impl Circuit {
+    fn net(&self, (node, port): Pin) -> usize {
+        self.nets[2 * node + port]
+    }
 }
 
-/// Lay out a circuit that is a single series loop around one battery.
+/// A two-terminal block of parts, oriented from its first net to its second.
+#[derive(Clone)]
+enum Tree {
+    /// A part and its port on the block's first net.
+    Part(usize, usize),
+    Series(Vec<Tree>),
+    Parallel(Vec<Tree>),
+}
+
+impl Tree {
+    fn flip(self) -> Tree {
+        match self {
+            Tree::Part(node, entry) => Tree::Part(node, 1 - entry),
+            Tree::Series(items) => Tree::Series(items.into_iter().rev().map(Tree::flip).collect()),
+            Tree::Parallel(items) => Tree::Parallel(items.into_iter().map(Tree::flip).collect()),
+        }
+    }
+
+    /// Join two blocks, flattening nested blocks of the same kind.
+    fn join(self, other: Tree, parallel: bool) -> Tree {
+        let mut items = Vec::new();
+        for tree in [self, other] {
+            match tree {
+                Tree::Parallel(more) if parallel => items.extend(more),
+                Tree::Series(more) if !parallel => items.extend(more),
+                tree => items.push(tree),
+            }
+        }
+        if parallel {
+            Tree::Parallel(items)
+        } else {
+            Tree::Series(items)
+        }
+    }
+
+    fn parts(&self, out: &mut Vec<Pin>) {
+        match self {
+            &Tree::Part(node, entry) => out.push((node, entry)),
+            Tree::Series(items) | Tree::Parallel(items) => items.iter().for_each(|t| t.parts(out)),
+        }
+    }
+
+    fn has_parallel(&self) -> bool {
+        match self {
+            Tree::Part(..) => false,
+            Tree::Series(items) => items.iter().any(Tree::has_parallel),
+            Tree::Parallel(_) => true,
+        }
+    }
+
+    /// Height when drawn upright.
+    fn height(&self) -> f64 {
+        match self {
+            Tree::Part(..) => SLOT,
+            Tree::Series(items) => items.iter().map(Tree::height).sum(),
+            Tree::Parallel(items) => items.iter().map(Tree::height).fold(0.0, f64::max),
+        }
+    }
+
+    fn rung_width(&self, spec: &DiagramSpec) -> f64 {
+        match self {
+            &Tree::Part(i, _) => column_width(spec, i),
+            Tree::Series(items) => items.iter().map(|t| t.rung_width(spec)).fold(0.0, f64::max),
+            Tree::Parallel(items) => items.iter().map(|t| t.rung_width(spec)).sum(),
+        }
+    }
+}
+
+fn column_width(spec: &DiagramSpec, index: usize) -> f64 {
+    let node = &spec.nodes[index];
+    let width = label_width(node.label.as_deref().unwrap_or(&node.id));
+    let required = 2.0 * (HALF_SHORT + LABEL_GAP) + width;
+    SLOT.max((required / GRID).ceil() * GRID)
+}
+
+/// Lay out a series-parallel circuit around one battery.
 pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
     let issues = crate::validate(spec);
     if !issues.is_empty() {
         return Err(issues);
     }
     let circuit = connect(spec)?;
-    let steps = walk(spec, &circuit)?;
-    Ok(place(spec, &circuit, &steps))
+    let tree = reduce(spec, &circuit)?;
+    Ok(place(spec, &circuit, &tree))
 }
 
 fn unsupported(path: String, message: String, fix: &str) -> Issue {
@@ -60,7 +137,7 @@ fn unsupported(path: String, message: String, fix: &str) -> Issue {
     }
 }
 
-/// Resolve every wire to two catalog pins and check each pin has exactly one wire.
+/// Resolve every wire to two catalog pins, check each pin has a wire, and group pins into nets.
 fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
     let mut issues = Vec::new();
     let (mut ports, mut batteries) = (Vec::new(), Vec::new());
@@ -107,15 +184,41 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
         ));
     }
 
-    let mut first_use = BTreeMap::new();
+    let mut wired = BTreeSet::new();
+    let nodes: BTreeMap<_, _> = spec
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.id.as_str(), i))
+        .collect();
+    let mut seen = BTreeMap::new();
     let mut wires = Vec::new();
     for (e, edge) in spec.edges.iter().enumerate() {
+        let mut endpoints = [edge.from.as_str(), edge.to.as_str()];
+        endpoints.sort_unstable();
+        if endpoints[0] == endpoints[1] {
+            issues.push(unsupported(
+                format!("/edges/{e}/to"),
+                format!("Wire starts and ends on '{}'.", edge.from),
+                "Connect two different pins or remove this wire.",
+            ));
+            continue;
+        }
+        if let Some(first) = seen.get(&endpoints) {
+            issues.push(unsupported(
+                format!("/edges/{e}"),
+                format!("This wire repeats the connection at /edges/{first}."),
+                "Remove the repeated wire.",
+            ));
+            continue;
+        }
+        seen.insert(endpoints, e);
         let mut wire = [(0, 0); 2];
         for (end, field, endpoint) in [(0, "from", &edge.from), (1, "to", &edge.to)] {
             let path = format!("/edges/{e}/{field}");
             // Validation has already checked the node and any named port.
             let (id, port) = endpoint.split_once('.').unwrap_or((endpoint, ""));
-            let node = spec.nodes.iter().position(|n| n.id == id).unwrap();
+            let node = nodes[id];
             let Some(p) = ports[node].iter().position(|name| name == port) else {
                 if !ports[node].is_empty() {
                     let message = format!("Endpoint '{endpoint}' does not name a pin of '{id}'.");
@@ -131,22 +234,13 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
                 continue;
             };
             wire[end] = (node, p);
-            if let Some(first) = first_use.get(&(node, p)) {
-                let message = format!("Pin '{id}.{port}' is already wired at {first}: a branch.");
-                issues.push(unsupported(
-                    path,
-                    message,
-                    "Give every pin exactly one wire.",
-                ));
-            } else {
-                first_use.insert((node, p), path);
-            }
+            wired.insert((node, p));
         }
         wires.push(wire);
     }
     for (i, node) in spec.nodes.iter().enumerate() {
         for (p, port) in ports[i].iter().enumerate() {
-            if !first_use.contains_key(&(i, p)) {
+            if !wired.contains(&(i, p)) {
                 let id = &node.id;
                 let message = format!("Pin '{id}.{port}' has no wire, so '{id}' is dangling.");
                 let fix = format!("Wire '{id}.{port}' to the next part to close the loop.");
@@ -157,51 +251,142 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
     if !issues.is_empty() {
         return Err(issues);
     }
+    // Pins joined by wires are one electrical point, a net, named after its lowest pin.
+    fn root(parent: &[usize], mut pin: usize) -> usize {
+        while parent[pin] != pin {
+            pin = parent[pin];
+        }
+        pin
+    }
+    let mut parent: Vec<usize> = (0..2 * spec.nodes.len()).collect();
+    for [a, b] in &wires {
+        let [a, b] = [a, b].map(|&(node, port)| root(&parent, 2 * node + port));
+        parent[a.max(b)] = a.min(b);
+    }
+    let nets = (0..parent.len()).map(|pin| root(&parent, pin)).collect();
     let battery = batteries[0];
     Ok(Circuit {
         ports,
         wires,
         battery,
+        nets,
     })
 }
 
-/// Follow the wires from the battery's first pin, through each part, back to the battery.
-fn walk(spec: &DiagramSpec, circuit: &Circuit) -> Result<Vec<Step>, Vec<Issue>> {
-    let mut across = BTreeMap::new();
-    for (w, &[a, b]) in circuit.wires.iter().enumerate() {
-        across.insert(a, (w, b));
-        across.insert(b, (w, a));
-    }
-    let mut steps = Vec::new();
-    let mut pin = (circuit.battery, 0);
-    loop {
-        // Every pin has one wire and every part two pins, so this ends at the battery.
-        let (wire, (node, entry)) = across[&pin];
-        steps.push(Step { node, entry, wire });
-        if node == circuit.battery {
-            break;
-        }
-        pin = (node, 1 - entry);
-    }
+type Link = ([usize; 2], Tree);
+
+/// Merge parts in series and in parallel until one block joins the battery's two nets.
+fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
+    let battery = circuit.battery;
+    let ends = |node: usize| [circuit.net((node, 0)), circuit.net((node, 1))];
+    let [pos, neg] = ends(battery);
     let mut issues = Vec::new();
-    if let [only] = &steps[..] {
-        let message = "This wire shorts the battery: no part is in the loop.".into();
-        let fix = "Put at least one part between the battery's pins.";
-        issues.push(unsupported(format!("/edges/{}", only.wire), message, fix));
-    }
-    let on_loop: BTreeSet<_> = steps.iter().map(|step| step.node).collect();
+    let mut links = Vec::new();
     for (i, node) in spec.nodes.iter().enumerate() {
-        if !on_loop.contains(&i) {
-            let message = format!("'{}' is on a separate loop, not the battery's.", node.id);
-            let fix = "Join every part into the battery's loop.";
-            issues.push(unsupported(format!("/nodes/{i}"), message, fix));
+        let [a, b] = ends(i);
+        if a != b {
+            links.extend((i != battery).then_some(([a, b], Tree::Part(i, 0))));
+            continue;
+        }
+        let message = format!("Wires join both pins of '{}', so it is shorted.", node.id);
+        let fix = "Remove the wire that joins its pins, or put a part between them.";
+        issues.push(unsupported(format!("/nodes/{i}"), message, fix));
+    }
+    if !issues.is_empty() {
+        return Err(issues);
+    }
+    // Every pin is wired, so N wires for N two-pin parts means exactly one wire per pin.
+    if circuit.wires.len() == spec.nodes.len() {
+        let mut peer = vec![(0, 0); 2 * spec.nodes.len()];
+        for &[a, b] in &circuit.wires {
+            peer[2 * a.0 + a.1] = b;
+            peer[2 * b.0 + b.1] = a;
+        }
+        let mut parts = Vec::with_capacity(links.len());
+        let mut pin = peer[2 * battery];
+        while pin.0 != battery {
+            parts.push(Tree::Part(pin.0, pin.1));
+            pin = peer[2 * pin.0 + (1 - pin.1)];
+        }
+        if parts.len() == links.len() {
+            return Ok(Tree::Series(parts));
         }
     }
-    if issues.is_empty() {
-        Ok(steps)
-    } else {
-        Err(issues)
+    while merge_parallel(&mut links) || merge_series(&mut links, [pos, neg]) {}
+    let spans = |e: &[usize; 2]| e.contains(&pos) && e.contains(&neg);
+    if let [(e, tree)] = &links[..]
+        && spans(e)
+    {
+        return Ok(if e[0] == pos {
+            tree.clone()
+        } else {
+            tree.clone().flip()
+        });
     }
+    let mut stuck = Vec::new();
+    links
+        .iter()
+        .filter(|(e, _)| !spans(e))
+        .for_each(|(_, tree)| tree.parts(&mut stuck));
+    stuck.sort();
+    let names: Vec<_> = stuck
+        .iter()
+        .map(|&(i, _)| spec.nodes[i].id.as_str())
+        .collect();
+    let id = &spec.nodes[battery].id;
+    let message = format!(
+        "Parts {} are not in series or in parallel between the battery's pins \
+         (a bridge, a dead end or a separate loop).",
+        names.join(", ")
+    );
+    let fix = format!(
+        "Rewire them so every path runs from '{id}.{}' to '{id}.{}' through parts in series \
+         or in parallel.",
+        circuit.ports[battery][0], circuit.ports[battery][1]
+    );
+    let path = format!("/nodes/{}", stuck.first().map_or(battery, |pin| pin.0));
+    Err(vec![unsupported(path, message, &fix)])
+}
+
+/// Join two blocks between the same pair of nets.
+fn merge_parallel(links: &mut Vec<Link>) -> bool {
+    for j in 1..links.len() {
+        for i in 0..j {
+            let ([a, b], [c, d]) = (links[i].0, links[j].0);
+            if [a, b] == [c, d] || [a, b] == [d, c] {
+                let (_, tree) = links.remove(j);
+                let tree = if a == c { tree } else { tree.flip() };
+                let first = std::mem::replace(&mut links[i].1, Tree::Series(Vec::new()));
+                links[i].1 = first.join(tree, true);
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Join two blocks that meet at a net with nothing else on it.
+fn merge_series(links: &mut Vec<Link>, terminals: [usize; 2]) -> bool {
+    let mut at = BTreeMap::<usize, Vec<usize>>::new();
+    for (i, (ends, _)) in links.iter().enumerate() {
+        ends.iter()
+            .for_each(|&net| at.entry(net).or_default().push(i));
+    }
+    for (net, found) in at {
+        let &[i, j] = &found[..] else { continue };
+        let other = |k: usize| links[k].0[usize::from(links[k].0[0] == net)];
+        let (u, w) = (other(i), other(j));
+        if terminals.contains(&net) || u == w {
+            continue;
+        }
+        let (ej, tj) = links.remove(j);
+        let (ei, ti) = links.remove(i);
+        let ti = if ei[1] == net { ti } else { ti.flip() };
+        let tj = if ej[0] == net { tj } else { tj.flip() };
+        links.insert(i, ([u, w], ti.join(tj, false)));
+        return true;
+    }
+    false
 }
 
 fn snap(value: f64) -> f64 {
@@ -213,27 +398,43 @@ fn spread(k: usize, count: usize, length: f64) -> f64 {
     snap(length * (k + 1) as f64 / (count + 1) as f64)
 }
 
-/// Spread the parts over the top, right and bottom sides and wire them in loop order.
-fn place(spec: &DiagramSpec, circuit: &Circuit, steps: &[Step]) -> ResolvedLayout {
-    let parts = steps.len() - 1;
-    let right = if parts >= 2 { (parts / 3).max(1) } else { 0 };
-    let top = (parts - right).div_ceil(2);
-    let bottom = parts - right - top;
-    let width = SLOT * (top.max(bottom) + 1) as f64;
-    let height = SLOT * (right.max(1) + 1) as f64;
-    let corners = [[0.0, 0.0], [width, 0.0], [width, height], [0.0, height]];
+fn place(spec: &DiagramSpec, circuit: &Circuit, tree: &Tree) -> ResolvedLayout {
+    let mut sheet = Sheet {
+        spec,
+        circuit,
+        nodes: BTreeMap::new(),
+    };
+    let routes = if tree.has_parallel() {
+        sheet.ladder(tree)
+    } else {
+        let mut parts = Vec::new();
+        tree.parts(&mut parts);
+        sheet.series_loop(&parts)
+    };
+    ResolvedLayout {
+        version: Version::Draft1,
+        spec: spec.clone(),
+        geometry: Geometry::Plane(Scene {
+            nodes: sheet.nodes,
+            routes,
+        }),
+    }
+}
 
-    let mut nodes = BTreeMap::new();
-    // Each pin's position and the loop side it lies on.
-    let mut pins = BTreeMap::new();
-    let mut put = |node: usize, entry: usize, side: usize, center: Point| {
-        let d = TRAVEL[side];
+struct Sheet<'a> {
+    spec: &'a DiagramSpec,
+    circuit: &'a Circuit,
+    nodes: BTreeMap<String, Placement<Point>>,
+}
+
+impl Sheet<'_> {
+    /// Place a part centred at `center`, running along `d` from its entry pin.
+    /// Returns the entry and exit pin positions.
+    fn put(&mut self, (node, entry): Pin, d: Point, center: Point) -> [Point; 2] {
         let along = |t: f64| [center[0] + d[0] * t, center[1] + d[1] * t];
         let [half_x, half_y] = [d[0], d[1]].map(|t| if t == 0.0 { HALF_SHORT } else { HALF_LONG });
-        let names = circuit.ports[node];
+        let names = self.circuit.ports[node];
         let [arrive, leave] = [along(-HALF_LONG), along(HALF_LONG)];
-        pins.insert((node, entry), (arrive, side));
-        pins.insert((node, 1 - entry), (leave, side));
         let placement = Placement {
             min: [center[0] - half_x, center[1] - half_y],
             max: [center[0] + half_x, center[1] + half_y],
@@ -242,40 +443,152 @@ fn place(spec: &DiagramSpec, circuit: &Circuit, steps: &[Step]) -> ResolvedLayou
                 (names[1 - entry].clone(), leave),
             ]),
         };
-        nodes.insert(spec.nodes[node].id.clone(), placement);
-    };
-    put(circuit.battery, 1, 0, [0.0, snap(height / 2.0)]);
-    for (i, step) in steps[..parts].iter().enumerate() {
-        let (side, center) = if i < top {
-            (1, [spread(i, top, width), 0.0])
-        } else if i < top + right {
-            (2, [width, spread(i - top, right, height)])
-        } else {
-            (3, [width - spread(i - top - right, bottom, width), height])
-        };
-        put(step.node, step.entry, side, center);
+        self.nodes
+            .insert(self.spec.nodes[node].id.clone(), placement);
+        [arrive, leave]
     }
-    // The walk ends on the battery's lower pin, after the bottom-left corner.
-    pins.entry((circuit.battery, 1))
-        .and_modify(|(_, side)| *side = 4);
 
-    let mut routes = vec![Vec::new(); circuit.wires.len()];
-    let mut from = (circuit.battery, 0);
-    for step in steps {
-        let to = (step.node, step.entry);
-        let ((start, start_side), (end, end_side)) = (pins[&from], pins[&to]);
-        let mut route = vec![start];
-        route.extend_from_slice(&corners[start_side..end_side]);
-        route.push(end);
-        if circuit.wires[step.wire][0] != from {
-            route.reverse();
+    /// A plain series loop: parts clockwise over the top, right and bottom sides.
+    fn series_loop(&mut self, parts: &[Pin]) -> Vec<Vec<Point>> {
+        let battery = self.circuit.battery;
+        let count = parts.len();
+        let right = if count >= 2 { (count / 3).max(1) } else { 0 };
+        let top = (count - right).div_ceil(2);
+        let bottom = count - right - top;
+        let width = SLOT * (top.max(bottom) + 1) as f64;
+        let height = SLOT * (right.max(1) + 1) as f64;
+        let corners = [[0.0, 0.0], [width, 0.0], [width, height], [0.0, height]];
+
+        // Each pin's position and the loop side it lies on.
+        let mut pins = BTreeMap::new();
+        let mut put_on = |sheet: &mut Self, pin: Pin, side: usize, center: Point| {
+            let [arrive, leave] = sheet.put(pin, TRAVEL[side], center);
+            pins.insert(pin, (arrive, side));
+            pins.insert((pin.0, 1 - pin.1), (leave, side));
+        };
+        put_on(self, (battery, 1), 0, [0.0, snap(height / 2.0)]);
+        for (i, &pin) in parts.iter().enumerate() {
+            let (side, center) = if i < top {
+                (1, [spread(i, top, width), 0.0])
+            } else if i < top + right {
+                (2, [width, spread(i - top, right, height)])
+            } else {
+                (3, [width - spread(i - top - right, bottom, width), height])
+            };
+            put_on(self, pin, side, center);
         }
-        routes[step.wire] = route;
-        from = (step.node, 1 - step.entry);
+        // The loop ends on the battery's lower pin, after the bottom-left corner.
+        pins.entry((battery, 1)).and_modify(|(_, side)| *side = 4);
+
+        // Each net joins the pin the loop leaves to the pin it reaches next.
+        let mut by_net = BTreeMap::new();
+        let mut from = (battery, 0);
+        for &to in parts.iter().chain(&[(battery, 1)]) {
+            let ((start, start_side), (end, end_side)) = (pins[&from], pins[&to]);
+            let mut route = vec![start];
+            route.extend_from_slice(&corners[start_side..end_side]);
+            route.push(end);
+            by_net.insert(self.circuit.net(from), (from, route));
+            from = (to.0, 1 - to.1);
+        }
+        let route = |&[a, _]: &[Pin; 2]| {
+            let (first, route) = &by_net[&self.circuit.net(a)];
+            let mut route = route.clone();
+            if *first != a {
+                route.reverse();
+            }
+            route
+        };
+        self.circuit.wires.iter().map(route).collect()
     }
-    ResolvedLayout {
-        version: Version::Draft1,
-        spec: spec.clone(),
-        geometry: Geometry::Plane(Scene { nodes, routes }),
+
+    /// A ladder: parts before the first parallel block go left to right along the top
+    /// rail, the rest hangs upright from the top rail to the bottom rail.
+    fn ladder(&mut self, tree: &Tree) -> Vec<Vec<Point>> {
+        let items = match tree {
+            Tree::Series(items) => items.as_slice(),
+            tree => std::slice::from_ref(tree),
+        };
+        let first = items.iter().position(|t| matches!(t, Tree::Parallel(_)));
+        let first = first.unwrap_or(items.len());
+        let rest = match &items[first..] {
+            [one] => one.clone(),
+            more => Tree::Series(more.to_vec()),
+        };
+        // Each pin's position and the point where it meets its net's rail.
+        let mut pins = BTreeMap::new();
+        let battery = self.circuit.battery;
+        let mut x = column_width(self.spec, battery);
+        for item in &items[..first] {
+            let &Tree::Part(node, entry) = item else {
+                unreachable!("series blocks are flattened")
+            };
+            let extra = ((column_width(self.spec, node) - SLOT) / (2.0 * GRID)).ceil() * GRID;
+            x += extra;
+            let ends = self.put((node, entry), TRAVEL[1], [x, 0.0]);
+            x += SLOT + extra;
+            pins.insert((node, entry), (ends[0], ends[0]));
+            pins.insert((node, 1 - entry), (ends[1], ends[1]));
+        }
+        let height = rest.height();
+        self.upright(&mut pins, &rest, x, [0.0, height]);
+        let [low, high] = self.put((battery, 1), TRAVEL[0], [0.0, snap(height / 2.0)]);
+        pins.insert((battery, 1), (low, [0.0, height]));
+        pins.insert((battery, 0), (high, [0.0, 0.0]));
+
+        // Pin, along its stub to the rail, along the rail, and up the other stub.
+        let route = |&[a, b]: &[Pin; 2]| {
+            let ((pa, fa), (pb, fb)) = (pins[&a], pins[&b]);
+            let mut route: Vec<Point> = Vec::new();
+            for point in [pa, fa, fb, pb] {
+                if route.last() == Some(&point) {
+                    continue;
+                }
+                if let [.., p, q] = route[..]
+                    && (p[0] == q[0] && q[0] == point[0] || p[1] == q[1] && q[1] == point[1])
+                {
+                    route.pop();
+                }
+                route.push(point);
+            }
+            route
+        };
+        self.circuit.wires.iter().map(route).collect()
+    }
+
+    /// Draw a block upright on centre line `x`, between rails at `top` and `bottom`.
+    fn upright(
+        &mut self,
+        pins: &mut BTreeMap<Pin, (Point, Point)>,
+        tree: &Tree,
+        x: f64,
+        [top, bottom]: [f64; 2],
+    ) {
+        match tree {
+            &Tree::Part(node, entry) => {
+                let [arrive, leave] = self.put((node, entry), TRAVEL[2], [x, top + SLOT / 2.0]);
+                pins.insert((node, entry), (arrive, [x, top]));
+                pins.insert((node, 1 - entry), (leave, [x, bottom]));
+            }
+            Tree::Series(items) => {
+                let mut y = top;
+                for (i, item) in items.iter().enumerate() {
+                    let end = if i + 1 == items.len() {
+                        bottom
+                    } else {
+                        y + item.height()
+                    };
+                    self.upright(pins, item, x, [y, end]);
+                    y = end;
+                }
+            }
+            Tree::Parallel(items) => {
+                let mut axis = x;
+                for item in items {
+                    self.upright(pins, item, axis, [top, bottom]);
+                    axis += item.rung_width(self.spec);
+                }
+            }
+        }
     }
 }
