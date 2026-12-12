@@ -2,89 +2,94 @@
 
 Context for coding agents (Claude Code, OpenCode, Codex, ...) working on this repo.
 Read this before changing anything. Keep it short and true; update it when reality changes.
+README.md has the full setup and check commands; this file is the summary.
 
 ## What plzdiagram is
 
 An agent-first diagram framework. The AI writes **what** to draw as a JSON spec
-(nodes, edges, domain); plzdiagram does the **how**: validation, layout and rendering.
+(nodes, edges, domain); plzdiagram does the **how**: validation, then a deterministic
+layout that a viewer or another app can draw.
 
-Pipeline: `spec (JSON)` -> `validate` -> `layout` -> `render` (SVG, PNG from the SVG).
-
-The validator is the heart of it. Every problem it reports must say **what** is wrong,
-**where** (e.g. `edges[2]`), and **how to fix it** (e.g. the valid options), so an agent
-can read the errors and correct its own spec in a loop. This is the target: today only
-the unknown-reference error lists valid options; the duplicate-id error has no fix hint
-yet (T3). New errors must meet the full contract.
+The validator is the heart of it. Every problem it reports should say **what** is wrong,
+**where** (a JSON Pointer such as `/edges/0/to`), and **how to fix it**, so an agent can
+read the errors and correct its own spec in a loop. Today issues have a `code`, a `path`
+and a `message`, but no fix hint yet (for example, `unknown_node` does not list the
+valid node IDs). New errors should include one.
 
 ## Status: what is built vs planned
 
-Built (T1): package skeleton, Pydantic schema, basic validator (duplicate ids, unknown
-node references), CLI with `validate`/`render` commands, tests, CI.
+Built:
+- Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
+  and unknown edge endpoints (`unknown_node`). Port names after the dot are unchecked.
+- Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]` and the
+  `plzdiagram validate spec.json` command (prints a JSON list; exit 0 ok, 1 issues,
+  2 unreadable or malformed input).
+- Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
+- Tauri 2 desktop app that opens a minimal window.
 
-Stubs that raise `NotImplementedError`: `layout.layout`, `render.render_svg`, PNG output,
-`mcp_server.main`. The catalog loader works but `plzdiagram/components/` has no parts yet.
-
-Note: README.md currently describes planned features (domains, 3D viewer) as if they
-exist. Don't treat it as a spec of what is built.
+Planned, not built: layout, domain rules, drawing in the viewer, SVG and PNG export.
+`crates/domains` reserves `flowchart`, `electrical` and `math`, all with no engine.
+The old Pydantic models, catalog loader, `render` command and MCP placeholder were
+removed when the core moved to Rust.
 
 ## Decisions
 
-- No custom diagram language. The input is JSON validated by Pydantic.
-- **The first domain is NOT picked yet.** Circuits, flowcharts, molecules are only
-  examples. Do not write domain-specific code (parts, rules, layout) until the team
-  picks one. Keep code domain-neutral.
-- The Python library is the core. The CLI and MCP server are thin wrappers over it:
-  no logic of their own.
-- The MCP server is deferred to about week 7, but must ship before submission.
-- JavaScript only for a browser viewer, later.
-
-## Stack
-
-- Python 3.10+ (CI runs 3.11 and 3.12). Build backend: hatchling.
-- Pydantic v2 for the schema; PyYAML for the parts catalog.
-- Layout, picked per domain: elkjs (via Node.js), Graphviz, RDKit (molecules),
-  kiwisolver (constraints). Optional extras in `pyproject.toml`: `layout`, `chem`.
-- Render: SVG by hand; PNG via cairosvg (extra `render`).
-- CLI: argparse today; typer is planned (T12).
-- MCP: official `mcp` Python SDK (extra `mcp`). SDK version not pinned yet.
+- No custom diagram language. Input is JSON checked against the schema.
+- The Rust core is the single source of truth. Python and the desktop app are thin
+  front ends over it with no logic of their own.
+- The Rust models define the format. After changing a field, regenerate the schemas
+  and TypeScript types and commit them together (CI fails on drift).
+- Don't build out a domain (catalog, rules, layout) until the team agrees which
+  comes first. Keep core code domain-neutral.
 
 ## Repo layout
 
 ```
-plzdiagram/
-  schema.py      Pydantic models: DiagramSpec, Node, Edge (edge ends: "node" or "node.pin")
-  validate.py    validate(spec) -> list[Issue]; Issue has where + message
-  layout.py      layout(spec) -> LaidOut (positions, wires). Stub.
-  render.py      render(laid_out, fmt) -> bytes. Stub.
-  catalog.py     load_catalog(domain) reads components/<domain>/*.yaml
-  diagram.py     Diagram: from_file/from_json/from_dict, validate(), render()
-  cli.py         `plzdiagram validate spec.json`, `plzdiagram render spec.json -o out.svg`
-  mcp_server.py  MCP server. Stub.
-  components/    parts catalog, one folder per domain (empty)
-examples/        example specs (hello.json)
-tests/           pytest tests
-assets/          logo
-.github/workflows/ci.yml
+crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
+                   Exporter traits, bin/schemas.rs (writes schemas/)
+crates/domains/    Rust: reserved domains (flowchart, electrical, math), no engines yet
+crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
+python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
+apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
+                   src/generated/ (types made from the schemas)
+schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
+examples/          hello.json
+tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```
 
 ## How to run
 
+Needs Git with SHA-256 support, rustup (toolchain is pinned in `rust-toolchain.toml`),
+uv, and Node.js 24 for the desktop app.
+
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-pytest
-plzdiagram validate examples/hello.json
+uv sync --locked --python 3.13
+uv run plzdiagram validate examples/hello.json
+uv run python -m pytest -q
+cargo test --locked
 ```
+
+After changing Rust models:
+
+```bash
+cargo run --locked --bin schemas
+npm run contracts --prefix apps/desktop
+```
+
+Desktop: `cd apps/desktop && npm ci && npm run tauri -- dev`.
+
+Before pushing, also run `cargo fmt --all --check`, `uv run ruff check python tests`
+and the clippy commands in README.md.
 
 ## Rules
 
 - Never push to `main`. Branch as `yourname/short-topic`, open a pull request.
-- `main` is protected: changes go in by pull request, and checks `tests (3.11)` and
-  `tests (3.12)` must pass. No approving review is required.
+- `main` requires a pull request and the four CI checks
+  `Build and test on ubuntu-24.04`, `windows-2025`, `macos-15` and `macos-15-intel`.
+  Each one runs Rust tests, schema drift, ruff, the wheel on Python 3.11 to 3.15,
+  a desktop build and clippy.
 - Small PRs: one task or less. Add or update tests with every change.
 - Keep README honest about what is built vs planned.
-- The repo uses **SHA-256** object hashes. Clone fresh (Git 2.30+ needed). CI checks out
-  with plain `git fetch`, because `actions/checkout` can't handle SHA-256; don't switch
-  it back.
+- The repo uses **SHA-256** object hashes. Clone fresh. CI checks out with plain
+  `git fetch`, because `actions/checkout` can't handle SHA-256; don't switch it back.
 - Error messages are for an AI to read: specific, with location and a fix.
