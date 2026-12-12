@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 use crate::Builtin;
 use catalog::{Argument, PARTS, Part};
 
+pub mod layout;
+
 pub const DOMAIN: Builtin = Builtin {
     id: "electrical",
     engine: None,
