@@ -129,6 +129,9 @@ x64, Apple Silicon and Intel macOS.
 
 ## Planned domains
 
+Electrical circuits come first. The other domains wait until circuits work
+end to end.
+
 | Domain | Intended scope |
 | --- | --- |
 | Electrical | Typed components, labeled pins and orthogonal wires |
