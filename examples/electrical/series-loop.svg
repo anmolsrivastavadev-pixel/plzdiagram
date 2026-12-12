@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -44 242 224" width="726" height="672">
+<rect x="-30" y="-44" width="242" height="224" fill="white"/>
+<g class="wires" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="0,60 0,0 60,0"/>
+<polyline points="100,0 160,0 160,60"/>
+<polyline points="160,100 160,160 0,160 0,100"/>
+</g>
+<g class="part" data-node="B1" data-type="battery" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="0" y1="60" x2="0" y2="77"/>
+<line x1="0" y1="83" x2="0" y2="100"/>
+<line x1="9" y1="77" x2="-9" y2="77"/>
+<line x1="5" y1="83" x2="-5" y2="83" stroke-width="3"/>
+<text x="14" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">9 V</text>
+</g>
+<g class="part" data-node="D1" data-type="led" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="160" y1="60" x2="160" y2="74"/>
+<line x1="160" y1="86" x2="160" y2="100"/>
+<polygon points="166,74 160,86 154,74"/>
+<line x1="166" y1="86" x2="154" y2="86"/>
+<line x1="153.5" y1="75" x2="150" y2="78.5" stroke-width="0.75"/>
+<polyline points="150,76 150,78.5 152.5,78.5" stroke-width="0.75"/>
+<line x1="153.5" y1="80" x2="150" y2="83.5" stroke-width="0.75"/>
+<polyline points="150,81 150,83.5 152.5,83.5" stroke-width="0.75"/>
+<text x="174" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">Red</text>
+</g>
+<g class="part" data-node="R1" data-type="resistor" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="60" y1="0" x2="68" y2="0"/>
+<line x1="92" y1="0" x2="100" y2="0"/>
+<polygon points="68,-5 92,-5 92,5 68,5"/>
+<text x="80" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">470 Ω</text>
+</g>
+</svg>
