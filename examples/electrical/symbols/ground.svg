@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -44 210 284" width="630" height="852">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="-30 -44 210 284" width="630" height="852">
+<title>Electrical circuit</title>
+<desc>From the positive terminal of battery B through resistor R to the negative terminal. Ground G connects to the negative terminal.</desc>
 <rect x="-30" y="-44" width="210" height="284" fill="white"/>
 <g class="wires" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <polyline points="0,180 0,100"/>
