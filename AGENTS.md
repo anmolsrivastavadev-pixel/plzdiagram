@@ -19,26 +19,30 @@ read the errors and correct its own spec in a loop. Each issue has a `code`, a `
 Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
   and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
-  (`unknown_port`). The electrical catalog defines pins for battery, resistor and LED.
-- Electrical series-loop layout (`electrical::layout::layout`): one battery upright on
-  the left, two-pin parts clockwise around a grid rectangle, right-angle wires. Anything
-  else (branches, dangling parts, two batteries) returns `unsupported_topology`.
-  The CLI uses `plzdiagram_domains::render_svg` through PyO3. The desktop app and
-  `Builtin::engine` are still pending.
-- SVG export for series loops (`electrical::svg::SvgExporter`, the core `Exporter`):
-  IEC symbols for battery, resistor and LED (plain box for other types), labels, and
-  byte-stable output checked against `examples/electrical/series-loop.svg`. Try it with
-  `plz spec.json -o out.svg` or `cargo run --bin render -- spec.json out.svg`.
-  Regenerate the golden file with `UPDATE_GOLDEN=1 cargo test --locked`.
+  (`unknown_port`). The electrical catalog defines pins and typed properties for the first 11 parts.
+  Rust checks voltmeter paths and ammeter placement after pin validation.
+- Electrical series-parallel layout (`electrical::layout::layout`): pins joined by wires
+  form nets; parts reduce to a series/parallel tree between the battery's pins. A plain
+  series loop goes clockwise around a grid rectangle; parallel branches become a ladder
+  of upright rungs between rails, nested blocks included. Right-angle wires, one route
+  per spec edge. Bridges, dead ends, separate loops, shorted parts or battery, dangling
+  pins and extra batteries return `unsupported_topology`.
+  The `plz` CLI renders SVG through `plzdiagram_domains::render_svg` via PyO3.
+  The desktop app and `Builtin::engine` are still pending.
+- Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).
+  Rust `render` supports SVG, PNG, PDF and resolved layout JSON. The drawing
+  formats share `electrical::svg`. Keep the default SVG byte-stable against
+  `examples/electrical/series-loop.svg` and `parallel.svg`. Regenerate with
+  `UPDATE_GOLDEN=1 cargo test --locked` and inspect the result before committing.
 - Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]`,
-  `plz` and `plzdiagram`. Both commands support validate and render from files, inline
+  `plz` and `plzdiagram`. Both commands support validate and render (SVG) from files, inline
   JSON, stdin or named diagrams in the current directory's `.plz/diagrams.db`.
   Use new, use, list, show, add and connect for incremental editing. See README.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that opens a minimal window.
 
-Planned, not built: parallel branches (ladder rungs), other domains' layout, domain
-rules, drawing in the viewer, and PNG export. `crates/domains` reserves `flowchart`,
+Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
+rules, drawing in the viewer, and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader and MCP placeholder were
@@ -64,15 +68,16 @@ removed when the core moved to Rust.
 
 ```
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
-                   Exporter traits, bin/schemas.rs (writes schemas/)
-crates/domains/    Rust: built-in catalogs, domain-aware validation, electrical/layout.rs
-                   and svg.rs, bin/render.rs
+                   Exporter traits
+crates/domains/    Rust: built-in catalogs and validation, electrical/layout.rs and svg.rs,
+                   shared SVG canvas, bin/schemas.rs (writes schemas/)
+crates/export/     Rust: export options, native encoders, file output and bin/render.rs
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
 python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py, workspace.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
-examples/          hello.json, electrical/series-loop.json (+ .svg golden file)
+examples/          hello.json, electrical/meters.json, series-loop.json and parallel.json (+ .svg golden files)
 tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```
 

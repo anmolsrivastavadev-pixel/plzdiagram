@@ -1,14 +1,20 @@
 # Diagram contracts
 
-The Rust [models](../crates/core/src/model.rs) define the JSON format.
+The Rust [models](../crates/core/src/model.rs) define the shared JSON format.
+The [electrical catalog](../crates/domains/src/electrical/catalog.rs) adds
+domain-specific constraints to the input schema.
 Follow the [regeneration steps](../README.md#checks-and-contract-updates)
 after changing a field. Both schemas use JSON Schema Draft 2020-12.
 
 - [Input](spec.schema.json) describes nodes and edges. Omitted versions
   default to `0.1-draft` for the existing example. Edge endpoints use a node
-  ID with an optional dot and port name.
+  ID with an optional dot and port name in the general case.
+- [Electrical input](electrical.md) selects `$defs.ElectricalSpec` in the input
+  schema. The shared Rust validator checks actual port names.
 - [Resolved layout](layout.schema.json) requires a version, the source spec,
-  and one scene. It is a draft contract for future processor output.
+  and one scene. Its embedded spec uses only the shared envelope. Check the
+  source separately against the input schema and validator. The layout is a
+  draft contract written by Rust `render` as `.layout.json`.
   Unknown versions are rejected. Changes to the draft can break consumers.
   Before stabilizing it, incompatible changes need a new version and fixtures.
 
@@ -29,4 +35,5 @@ the corresponding spec edges and list points from source to destination.
 
 Schema validation checks shape and dimension. It cannot verify that the
 placements cover every node, bounds are ordered, or routes attach to the
-correct ports. Those checks belong to future layout work.
+correct ports. `ResolvedLayout::check_geometry` checks placement coverage, ordered finite bounds,
+route counts and named endpoint anchors before export.
