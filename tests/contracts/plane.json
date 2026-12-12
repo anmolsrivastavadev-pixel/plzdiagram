@@ -1,0 +1,18 @@
+{
+  "version": "0.1-draft",
+  "spec": {
+    "domain": "flowchart",
+    "nodes": [{"id": "a", "type": "box"}, {"id": "b", "type": "box"}],
+    "edges": [{"from": "a.out", "to": "b.in"}]
+  },
+  "geometry": {
+    "dimension": "2d",
+    "scene": {
+      "nodes": {
+        "a": {"min": [0, 0], "max": [20, 10], "ports": {"out": [20, 5]}},
+        "b": {"min": [40, 0], "max": [60, 10], "ports": {"in": [40, 5]}}
+      },
+      "routes": [[[20, 5], [40, 5]]]
+    }
+  }
+}

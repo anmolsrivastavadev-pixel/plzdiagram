@@ -9,15 +9,15 @@
 
   <p>
     <a href="https://github.com/anmolsrivastavadev-pixel/plzdiagram/actions/workflows/ci.yml"><img src="https://github.com/anmolsrivastavadev-pixel/plzdiagram/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
-    <img src="https://img.shields.io/badge/python-3.10%2B-blue?style=flat-square" alt="Python 3.10+" />
+    <img src="https://img.shields.io/badge/python-3.11%2B-blue?style=flat-square" alt="Python 3.11+" />
     <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License" />
   </p>
 
   <p>
     <a href="#overview">Overview</a> &middot;
     <a href="#architecture">Architecture</a> &middot;
-    <a href="#interfaces">Interfaces</a> &middot;
-    <a href="#supported-domains">Domains</a> &middot;
+    <a href="#development">Development</a> &middot;
+    <a href="#planned-domains">Domains</a> &middot;
     <a href="#license">License</a>
   </p>
 </div>
@@ -26,36 +26,115 @@
 
 ## Overview
 
-Large language models are strong at reasoning over structured text, yet unreliable when asked to author diagram geometry directly. Generating raw SVG coordinates or freeform markup forces the model to solve semantic structure and spatial layout in one pass, which leads to overlapping labels, crossed connections, detached edges, and inconsistent spacing.
+An agent describes the parts of a diagram and how they connect. The goal of
+`plzdiagram` is to turn those instructions into a deterministic layout that
+a desktop viewer or another application can draw. The agent handles prompts
+and retries outside the project.
 
-`plzdiagram` separates semantic specification from spatial execution. An AI agent or user describes components, relationships, and domain intent in a typed JSON specification without manual coordinates. `plzdiagram` validates the specification, returns structured diagnostics whenever the agent needs to self-correct, resolves deterministic layout geometry, and outputs both a portable layout schema and an interactive 2D and 3D browser viewer with SVG and PNG export.
+**Current status** — The Python library and CLI check JSON structure,
+duplicate node IDs and missing node references. The desktop project builds
+a minimal window. Layout, domain rules, drawing, inspection, and SVG and PNG
+export are planned. The geometry files in [tests/contracts](tests/contracts)
+are hand-written interface examples.
 
-### Pipeline Stages
+## Architecture
 
-1. **Specification.** The AI agent receives component definitions from the domain catalog as context and produces a declarative JSON specification via the Python library or CLI.
-2. **Validation and Self-Correction.** `plzdiagram` checks schema conformance, domain constraints, and connectivity (such as missing node references, invalid port assignments, or conflicting parameters). Failed checks return structured error messages so the agent can revise the specification automatically.
-3. **Deterministic Layout.** Validated specifications are solved by domain-specific layout and geometry engines that compute component placement, port attachments, label positioning, and collision-free edge routing.
-4. **Schema Output and Rendering.** The framework emits a resolved JSON layout schema that loads directly into the custom rendering application for interactive 2D and 3D inspection and static export, and remains portable for external rendering pipelines.
-
-## Interfaces
-
-| Category | Interface | Functionality |
-| --- | --- | --- |
-| **Input** | **Python Library** | Programmatic API for constructing, loading, validating, and laying out diagram specifications inside agent workflows and scripts. |
-| **Input** | **CLI** | Command-line interface for validating specifications, emitting resolved schemas, and triggering exports from local or automated workflows. |
-| **Output** | **Resolved Layout Schema** | Deterministic JSON representation containing validated semantic elements alongside computed coordinates, bounds, ports, and routed edges. |
-| **Output** | **Custom Rendering App** | Interactive browser-based 2D and 3D viewer supporting pan, zoom, camera navigation, and element inspection, with export to SVG and PNG. |
-
-## Supported Domains
-
-`plzdiagram` is organized around extensible domain packs, each supplying prebuilt component catalogs, validation rules, and tailored layout behavior.
-
-| Domain | Scope |
+| Location | Responsibility |
 | --- | --- |
-| **Electrical** | Circuit schematics with typed electronic components, labeled pins and ports, and orthogonal wire routing that avoids collisions and ambiguous junctions. |
-| **Flowchart** | Directed process and logic diagrams with standard node shapes, decision branches, labeled transitions, and hierarchical flow layout. |
-| **Math** | Graphs, geometric constructions, and coordinate planes on a simpler, lightweight scale inspired by Manim for clean mathematical visualization. |
+| [Rust core](crates/core/src) | Input and layout types, common validation, domain and export interfaces |
+| [Built-in domains](crates/domains/src) | Reserved modules for catalogs, domain constraints, and layout |
+| [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plzdiagram` command in one wheel |
+| [Desktop app](apps/desktop) | Tauri 2 shell, TypeScript viewer interfaces and Vite build |
+| [Schemas](schemas) | Generated JSON Schema contracts for agents and external consumers |
+
+The processor owns the resolved geometry. The viewer will accept either a
+specification to process or an already resolved layout to inspect. External
+tools can consume the same layout without running the desktop app. The
+[contract notes](schemas/README.md) explain coordinates and versioning.
+
+The desktop app has its own Cargo lockfile so Python builds do not resolve
+Tauri dependencies. Both builds use the same Rust source. When changing
+shared dependencies, review both lockfiles and regenerate the contracts.
+
+## Development
+
+Use Git with SHA-256 support, [rustup](https://rustup.rs/) and
+[uv](https://docs.astral.sh/uv/). A normal clone inherits this repository's
+object format. Check it with `git rev-parse --show-object-format`.
+The pinned Rust toolchain loads through rustup.
+
+### Python library and CLI
+
+Run from the repository root. The standard CPython test range is 3.11–3.15.
+
+```sh
+uv sync --locked --python 3.13
+uv run plzdiagram validate examples/hello.json
+uv run python -m pytest -q
+uv run maturin build --locked --out dist
+```
+
+```python
+from pathlib import Path
+from plzdiagram import validate
+
+issues = validate(Path("examples/hello.json").read_text(encoding="utf-8"))
+```
+
+The CLI writes a JSON list of issues to standard output. Each issue has a
+code, a JSON Pointer path, and a message. Exit code 0 means no issues, 1
+means validation found problems, and 2 means the input could not be read or
+parsed. A port suffix such as `.out` is allowed, but port names are unchecked.
+
+**Migration** — `validate(json_text)` replaces the prototype `Diagram` and
+Pydantic model imports. Unknown fields outside `props` are rejected. The old
+catalog loader, unimplemented `render` command, optional engines, and MCP
+placeholder have been removed.
+
+### Desktop
+
+Install Node.js 24 and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/).
+Windows builds use MSVC and WebView2. Linux builds use WebKitGTK 4.1.
+On macOS install the Xcode command line tools.
+
+```sh
+cd apps/desktop
+npm ci
+npm test
+npm run tauri -- build --debug --no-bundle -- --locked
+```
+
+Use `npm run tauri -- dev` for a local development window. The scaffold
+does not select a 2D or 3D rendering library. Future performance checks
+should measure time to the first usable diagram, memory, and frame times
+during pan, zoom and rotation on each platform.
+
+### Checks and contract updates
+
+From the repository root, after installing the dependencies above, run
+
+```sh
+cargo test --locked
+cargo run --locked --bin schemas
+npm run contracts --prefix apps/desktop
+npm run check --prefix apps/desktop
+uv run cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+```
+
+Commit the generated schemas and TypeScript types together. CI checks for
+drift, builds a desktop executable and tests the same installed wheel on
+all five Python versions per target. The targets are Windows x64, Linux
+x64, Apple Silicon and Intel macOS.
+
+## Planned domains
+
+| Domain | Intended scope |
+| --- | --- |
+| Electrical | Typed components, labeled pins and orthogonal wires |
+| Flowchart | Directed processes, decisions, labeled transitions and hierarchical layout |
+| Math | Graphs, geometric constructions and coordinate planes |
 
 ## License
 
-MIT. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).

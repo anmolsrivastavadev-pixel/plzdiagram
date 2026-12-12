@@ -1,0 +1,11 @@
+{
+  "version": "0.1-draft",
+  "spec": {"domain": "math", "nodes": [{"id": "p", "type": "point"}]},
+  "geometry": {
+    "dimension": "3d",
+    "scene": {
+      "nodes": {"p": {"min": [1, 2, 3], "max": [1, 2, 3], "ports": {}}},
+      "routes": []
+    }
+  }
+}
