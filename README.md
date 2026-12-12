@@ -32,12 +32,11 @@ a desktop viewer or another application can draw. The agent handles prompts
 and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
-duplicate node IDs, missing node references and electrical pins, properties and meter wiring. The desktop project builds
-a minimal window. The Rust core can lay out electrical series-parallel circuits,
-with parallel branches drawn as ladder rungs, and export them as SVG
-(`cargo run --bin render -- spec.json out.svg`); neither is in the Python CLI or the
-desktop app yet. Bridge circuits are rejected for now. Other layouts, domain rules,
-drawing in the viewer, inspection, and PNG export are planned. The geometry files in [tests/contracts](tests/contracts)
+duplicate node IDs, missing node references and electrical pins, properties and meter wiring.
+The desktop project builds a minimal window. The Rust core can lay out electrical
+series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. Python and the
+desktop app do not expose rendering yet. Other layouts, additional domain rules, viewer
+drawing and inspection are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
 ## Architecture
@@ -45,7 +44,8 @@ are hand-written interface examples.
 | Location | Responsibility |
 | --- | --- |
 | [Rust core](crates/core/src) | Input and layout types, common validation, domain and export interfaces |
-| [Built-in domains](crates/domains/src) | Electrical catalog, validation and schema generation |
+| [Built-in domains](crates/domains/src) | Electrical catalog, validation, schema generation, layout and SVG drawing |
+| [Export](crates/export) | Rust `render` command, encoders and file output |
 | [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plzdiagram` command in one wheel |
 | [Desktop app](apps/desktop) | Tauri 2 shell, TypeScript viewer interfaces and Vite build |
 | [Schemas](schemas) | Generated JSON Schema contracts for agents and external consumers |
@@ -65,6 +65,20 @@ Use Git with SHA-256 support, [rustup](https://rustup.rs/) and
 [uv](https://docs.astral.sh/uv/). A normal clone inherits this repository's
 object format. Check it with `git rev-parse --show-object-format`.
 The pinned Rust toolchain loads through rustup.
+
+### Rust export
+
+The pinned Rust toolchain is sufficient. Run these from the repository root.
+
+```sh
+cargo run --bin render -- examples/electrical/series-loop.json out.svg
+cargo run --bin render -- examples/electrical/series-loop.json out.png --scale 2
+cargo run --bin render -- examples/electrical/series-loop.json out.layout.json --pretty
+cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 18
+```
+
+See the [export guide](crates/export/README.md) for Rust usage, options,
+limits and generated examples.
 
 ### Python library and CLI
 

@@ -1,3 +1,4 @@
+mod geometry;
 mod model;
 mod validate;
 
@@ -15,9 +16,34 @@ pub struct Component {
     pub ports: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExportFormat {
     Svg,
     Png,
+    LayoutJson,
+    Pdf,
+}
+
+impl ExportFormat {
+    pub fn infer(path: &std::path::Path) -> Option<Self> {
+        path.extension()?.to_str()?.parse().ok()
+    }
+}
+
+impl std::str::FromStr for ExportFormat {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, String> {
+        match name.to_ascii_lowercase().as_str() {
+            "svg" => Ok(Self::Svg),
+            "png" => Ok(Self::Png),
+            "json" | "layout.json" => Ok(Self::LayoutJson),
+            "pdf" => Ok(Self::Pdf),
+            _ => Err(format!(
+                "unsupported format '{name}', use svg, png, json or pdf"
+            )),
+        }
+    }
 }
 
 pub trait Exporter {

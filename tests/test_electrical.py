@@ -12,11 +12,18 @@ EXAMPLES = ROOT / "examples/electrical"
 SCHEMA = Draft202012Validator(
     json.loads((ROOT / "schemas/spec.schema.json").read_text(encoding="utf-8"))
 )
+LAYOUT_SCHEMA = Draft202012Validator(
+    json.loads((ROOT / "schemas/layout.schema.json").read_text(encoding="utf-8"))
+)
 
 
 @pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.json")), ids=lambda p: p.stem)
 def test_electrical_examples(path):
     text = path.read_text(encoding="utf-8")
+    if path.name.endswith(".layout.json"):
+        layout = json.loads(text)
+        LAYOUT_SCHEMA.validate(layout)
+        text = json.dumps(layout["spec"])
     SCHEMA.validate(json.loads(text))
     assert validate(text) == []
 

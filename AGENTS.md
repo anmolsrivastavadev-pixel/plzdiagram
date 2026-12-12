@@ -27,13 +27,12 @@ Built:
   of upright rungs between rails, nested blocks included. Right-angle wires, one route
   per spec edge. Bridges, dead ends, separate loops, shorted parts or battery, dangling
   pins and extra batteries return `unsupported_topology`.
-  Not yet wired into `Builtin::engine`, Python, the CLI or the desktop app.
-- SVG export of electrical layouts (`electrical::svg::SvgExporter`, the core `Exporter`):
-  IEC symbols for battery, resistor and LED (plain box for other types), labels, and
-  byte-stable output checked against `examples/electrical/series-loop.svg` and
-  `parallel.svg`. Try it with
-  `cargo run --bin render -- spec.json out.svg` (Rust only; the Python CLI has no
-  `render` yet). Regenerate the golden file with `UPDATE_GOLDEN=1 cargo test --locked`.
+  Not yet wired into `Builtin::engine`, Python, the Python CLI or the desktop app.
+- Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).
+  Rust `render` supports SVG, PNG, PDF and resolved layout JSON. The drawing
+  formats share `electrical::svg`. Keep the default SVG byte-stable against
+  `examples/electrical/series-loop.svg` and `parallel.svg`. Regenerate with
+  `UPDATE_GOLDEN=1 cargo test --locked` and inspect the result before committing.
 - Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]` and the
   `plzdiagram validate spec.json` command (prints a JSON list; exit 0 ok, 1 issues,
   2 unreadable or malformed input).
@@ -41,7 +40,7 @@ Built:
 - Tauri 2 desktop app that opens a minimal window.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
-rules, drawing in the viewer, `render` in the Python CLI, and PNG export. `crates/domains` reserves `flowchart`,
+rules, drawing in the viewer, and `render` in the Python CLI. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader, `render` command and MCP placeholder were
@@ -69,7 +68,8 @@ removed when the core moved to Rust.
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
                    Exporter traits
 crates/domains/    Rust: built-in catalogs and validation, electrical/layout.rs and svg.rs,
-                   bin/render.rs, bin/schemas.rs (writes schemas/)
+                   shared SVG canvas, bin/schemas.rs (writes schemas/)
+crates/export/     Rust: export options, native encoders, file output and bin/render.rs
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
 python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),

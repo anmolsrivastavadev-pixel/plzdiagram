@@ -6,15 +6,13 @@ use std::fmt::Write;
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
 use super::{CATALOG, LABEL_FONT as FONT, LABEL_GAP as GAP, label_width};
+use crate::svg::{Canvas, num};
 
 type Point = [f64; 2];
 
-const MARGIN: f64 = 20.0;
-/// Screen pixels per drawing unit for the width and height attributes.
-const SCALE: f64 = 3.0;
 const STROKE: &str = r#"fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round""#;
 
-/// Exports electrical layouts. Only SVG is supported for now.
+/// Exports electrical layouts. Use plzdiagram-export for other output formats.
 pub struct SvgExporter;
 
 impl Exporter for SvgExporter {
@@ -22,14 +20,12 @@ impl Exporter for SvgExporter {
 
     fn export(&self, layout: &ResolvedLayout, format: ExportFormat) -> Result<Vec<u8>, Issue> {
         match format {
-            ExportFormat::Svg => draw(layout).map(String::into_bytes),
-            ExportFormat::Png => Err(Issue {
+            ExportFormat::Svg => draw(layout, &Canvas::default(), 0.0).map(String::into_bytes),
+            _ => Err(Issue {
                 code: "unsupported_format",
                 path: String::new(),
-                message: "PNG export is not built yet.".into(),
-                hint: "Export with ExportFormat::Svg instead, then convert the SVG if a PNG \
-                       is needed."
-                    .into(),
+                message: "SvgExporter only produces SVG.".into(),
+                hint: "Use plzdiagram_export::ExportOptions for PNG, PDF or layout JSON.".into(),
             }),
         }
     }
@@ -43,12 +39,6 @@ impl Bounds {
         let [x0, y0, x1, y1] = self.0.unwrap_or([x, y, x, y]);
         self.0 = Some([x0.min(x), y0.min(y), x1.max(x), y1.max(y)]);
     }
-}
-
-/// Round to 2 decimals and print the shortest form, never "-0".
-fn num(value: f64) -> String {
-    let rounded = (value * 100.0).round() / 100.0;
-    format!("{}", if rounded == 0.0 { 0.0 } else { rounded })
 }
 
 fn points(points: &[Point]) -> String {
@@ -94,7 +84,9 @@ fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
     format!(r#"<rect x="{x}" y="{y}" width="{w}" height="{h}"/>"#)
 }
 
-fn draw(layout: &ResolvedLayout) -> Result<String, Issue> {
+/// Draw the resolved scene, with optional additional page margins in CSS pixels.
+pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<String, Issue> {
+    layout.check_geometry()?;
     let Geometry::Plane(scene) = &layout.geometry else {
         return Err(Issue {
             code: "unsupported_geometry",
@@ -111,6 +103,21 @@ fn draw(layout: &ResolvedLayout) -> Result<String, Issue> {
         ] {
             check_xml(value, format!("/spec/nodes/{i}/{field}"))?;
         }
+    }
+    if scene
+        .nodes
+        .values()
+        .flat_map(|p| [&p.min, &p.max].into_iter().chain(p.ports.values()))
+        .chain(scene.routes.iter().flatten())
+        .flatten()
+        .any(|v| v.abs() > 10_000_000.0)
+    {
+        return Err(Issue {
+            code: "invalid_geometry",
+            path: "/geometry/scene".into(),
+            message: "Drawing coordinates exceed 10000000 units.".into(),
+            hint: "Reduce the coordinate range or export resolved JSON.".into(),
+        });
     }
     let mut bounds = Bounds(None);
     let mut body = format!("<g class=\"wires\" {STROKE}>\n");
@@ -133,40 +140,34 @@ fn draw(layout: &ResolvedLayout) -> Result<String, Issue> {
             r#"<g class="part" data-node="{id}" data-type="{kind_attr}" {STROKE}>"#
         )
         .unwrap();
-        for shape in symbol(kind, placement) {
+        for shape in symbol(kind, placement, &mut bounds) {
             writeln!(body, "{shape}").unwrap();
         }
         bounds.add(placement.min);
         bounds.add(placement.max);
-        body.push_str(&label(placement, text, &mut bounds));
+        body.push_str(&label(placement, text, &mut bounds, canvas.padding));
         body.push_str("</g>\n");
     }
 
-    let [x0, y0, x1, y1] = bounds.0.unwrap_or_default();
-    let [x, y] = [x0 - MARGIN, y0 - MARGIN];
-    let [w, h] = [x1 - x0 + 2.0 * MARGIN, y1 - y0 + 2.0 * MARGIN];
-    let view = [x, y, w, h].map(num).join(" ");
-    let [width, height] = [w * SCALE, h * SCALE].map(num);
-    let background = rect([x, y], [x + w, y + h]).replace("/>", r#" fill="white"/>"#);
-    Ok(format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{view}\" width=\"{width}\" \
-         height=\"{height}\">\n{background}\n{body}</svg>\n"
-    ))
+    canvas.frame(bounds.0.unwrap_or_default(), body, margin)
 }
 
 /// Text above horizontal parts and right of upright ones. Its estimated size grows the view.
-fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds) -> String {
+fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, padding: f64) -> String {
     let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
+    // Keep the original framing for short labels. Allow for wide glyphs and
+    // descenders that extend beyond the nominal text box into the padding.
     let full = label_width(text);
-    let width = (full * 0.6).max(full - MARGIN);
+    let width = (full * 0.6).max(full - padding);
+    let half_height = (FONT / 2.0).max(FONT - padding);
     let (anchor, [x, y], left) = if x1 - x0 >= y1 - y0 {
         let at = [(x0 + x1) / 2.0, y0 - GAP - FONT / 2.0];
         ("middle", at, at[0] - width / 2.0)
     } else {
         ("start", [x1 + GAP, (y0 + y1) / 2.0], x1 + GAP)
     };
-    bounds.add([left, y - FONT / 2.0]);
-    bounds.add([left + width, y + FONT / 2.0]);
+    bounds.add([left, y - half_height]);
+    bounds.add([left + width, y + half_height]);
     let [x, y] = [x, y].map(num);
     format!(
         "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\" \
@@ -176,7 +177,7 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds) -> Strin
 }
 
 /// Shapes for one part, drawn along the line from its first catalog pin to its second.
-fn symbol(kind: &str, placement: &Placement<Point>) -> Vec<String> {
+fn symbol(kind: &str, placement: &Placement<Point>, bounds: &mut Bounds) -> Vec<String> {
     let plain = || vec![rect(placement.min, placement.max)];
     let part = CATALOG.iter().find(|part| part.kind == kind);
     let pins = part.and_then(|part| {
@@ -196,7 +197,12 @@ fn symbol(kind: &str, placement: &Placement<Point>) -> Vec<String> {
     let n = if u[1] == 0.0 { [0.0, 1.0] } else { [-1.0, 0.0] };
     let center = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
     // A point `t` along the part from its center and `s` across it.
-    let at = |t: f64, s: f64| [0, 1].map(|i| center[i] + u[i] * t + n[i] * s);
+    let bounds = std::cell::RefCell::new(bounds);
+    let at = |t: f64, s: f64| {
+        let point = [0, 1].map(|i| center[i] + u[i] * t + n[i] * s);
+        bounds.borrow_mut().add(point);
+        point
+    };
     let line = |t0: f64, s0: f64, t1: f64, s1: f64| {
         let [[x1, y1], [x2, y2]] = [at(t0, s0), at(t1, s1)].map(|p| p.map(num));
         format!(r#"<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"/>"#)

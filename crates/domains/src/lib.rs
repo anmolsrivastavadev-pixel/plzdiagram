@@ -3,6 +3,7 @@ use plzdiagram_core::{DiagramSpec, Issue, validate_with_catalog};
 pub mod electrical;
 pub mod flowchart;
 pub mod math;
+pub mod svg;
 
 pub struct Builtin {
     pub id: &'static str,

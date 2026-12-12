@@ -1,0 +1,108 @@
+//! Shared sizing and framing for domain SVG renderers.
+
+use plzdiagram_core::Issue;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Canvas {
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub scale: f64,
+    /// Extra space in layout units around the drawing.
+    pub padding: f64,
+    /// RGB, or None for a transparent canvas.
+    pub background: Option<[u8; 3]>,
+}
+
+impl Default for Canvas {
+    fn default() -> Self {
+        Self {
+            width: None,
+            height: None,
+            scale: 1.0,
+            padding: 20.0,
+            background: Some([255; 3]),
+        }
+    }
+}
+
+pub(crate) fn num(value: f64) -> String {
+    let rounded = (value * 100.0).round() / 100.0;
+    format!("{}", if rounded == 0.0 { 0.0 } else { rounded })
+}
+
+impl Canvas {
+    pub(crate) fn frame(
+        &self,
+        [x0, y0, x1, y1]: [f64; 4],
+        body: String,
+        margin: f64,
+    ) -> Result<String, Issue> {
+        let invalid = |field: &str, hint: &str| Issue {
+            code: "invalid_option",
+            path: format!("/options/{field}"),
+            message: format!("Invalid {field} for the export canvas."),
+            hint: hint.into(),
+        };
+        for (key, size) in [("width", self.width), ("height", self.height)] {
+            if size == Some(0) {
+                return Err(invalid(key, "Supply a positive pixel count."));
+            }
+        }
+        if !self.scale.is_finite() || self.scale <= 0.0 {
+            return Err(invalid(
+                "scale",
+                "Supply a finite number greater than zero.",
+            ));
+        }
+        for (key, value) in [("padding", self.padding), ("margin", margin)] {
+            if !(0.0..=10_000_000.0).contains(&value) {
+                return Err(invalid(key, "Supply a number from 0 to 10000000."));
+            }
+        }
+
+        // Reserve half the widest stroke even with zero requested padding.
+        let pad = self.padding.max(1.5);
+        let (w, h) = (x1 - x0 + 2.0 * pad, y1 - y0 + 2.0 * pad);
+        let (px, py) = match (self.width, self.height) {
+            (None, None) => (w * 3.0, h * 3.0),
+            (Some(a), None) => (a as f64, a as f64 * h / w),
+            (None, Some(b)) => (b as f64 * w / h, b as f64),
+            (Some(a), Some(b)) => (a as f64, b as f64),
+        };
+        let [px, py] = [px, py].map(|v| (v * self.scale).round());
+        let [width, height] = [px, py].map(|v| v + margin * 2.0);
+        if px < 1.0
+            || py < 1.0
+            || !width.is_finite()
+            || !height.is_finite()
+            || width.max(height) > 10_000_000.0
+        {
+            return Err(invalid(
+                "dimensions",
+                "Choose width, height and scale yielding 1 to 10000000 pixels per side.",
+            ));
+        }
+        // Expand the viewBox for letterboxing so a solid background fills the whole page.
+        let units = (w / px).max(h / py);
+        let (vw, vh) = (width * units, height * units);
+        let [x, y, w, h] = [(x0 + x1 - vw) / 2.0, (y0 + y1 - vh) / 2.0, vw, vh].map(num);
+        let [width, height] = [width, height].map(num);
+        let background = match self.background {
+            None => String::new(),
+            Some(rgb) => {
+                let fill = if rgb == [255; 3] {
+                    "white".to_owned()
+                } else {
+                    let [r, g, b] = rgb;
+                    format!("#{r:02x}{g:02x}{b:02x}")
+                };
+                format!(
+                    "<rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"{fill}\"/>\n"
+                )
+            }
+        };
+        Ok(format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x} {y} {w} {h}\" width=\"{width}\" height=\"{height}\">\n{background}{body}</svg>\n"
+        ))
+    }
+}
