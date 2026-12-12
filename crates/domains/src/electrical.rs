@@ -10,6 +10,7 @@ use crate::Builtin;
 use catalog::{Argument, PARTS, Part};
 
 pub mod layout;
+pub mod svg;
 
 pub const DOMAIN: Builtin = Builtin {
     id: "electrical",
