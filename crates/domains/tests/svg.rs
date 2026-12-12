@@ -98,3 +98,14 @@ fn png_is_not_supported_yet() {
     assert_eq!(issue.code, "unsupported_format");
     assert!(issue.hint.contains("Svg"));
 }
+
+#[test]
+fn xml_character_checks_cover_attributes_and_unicode_labels() {
+    let mut layout = example();
+    layout.spec.nodes[0].label = Some("Ω\t💡\n".into());
+    assert!(svg(&layout).contains("Ω\t💡\n"));
+    layout.spec.nodes[0].kind.push('\u{ffff}');
+    let issue = SvgExporter.export(&layout, ExportFormat::Svg).unwrap_err();
+    assert_eq!(issue.path, "/spec/nodes/0/type");
+    assert_eq!(issue.code, "invalid_xml_character");
+}
