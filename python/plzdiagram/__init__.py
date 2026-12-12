@@ -1,5 +1,3 @@
-"""Validate diagram specifications using the shared Rust processor."""
-
 from dataclasses import dataclass
 
 from . import _native

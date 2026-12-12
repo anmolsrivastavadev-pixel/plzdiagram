@@ -1,5 +1,3 @@
-//! Reserved domains. A catalog and solver become available together.
-
 pub mod electrical;
 pub mod flowchart;
 pub mod math;

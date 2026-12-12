@@ -1,12 +1,9 @@
-//! Contracts shared by the Python and desktop front ends.
-
 mod model;
 mod validate;
 
 pub use model::*;
 pub use validate::{Issue, validate};
 
-/// Each built-in domain supplies its own catalog, constraints, and layout engine.
 pub trait Domain: Send + Sync {
     fn catalog(&self) -> &[Component];
     fn validate(&self, spec: &DiagramSpec) -> Vec<Issue>;
