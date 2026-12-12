@@ -32,7 +32,7 @@ Large language models are strong at reasoning over structured text, yet unreliab
 ### Pipeline Stages
 
 1. **Specification.** The AI agent is given the list of parts it can use for the chosen diagram type and writes a JSON file describing the diagram, using the Python library or CLI.
-2. **Validation and Self-Correction.** `plzdiagram` checks that the file follows the format, follows the rules for its diagram type, and connects correctly (for example, links to parts that don't exist, wrong connection points, or settings that clash). When a check fails, it returns a clear error so the agent can fix the file on its own.
+2. **Validation and Self-Correction.** `plzdiagram` currently checks the file format and verifies that connections point to known nodes; diagram-specific checks such as connection points and conflicting settings are planned. When a check fails, it returns a clear error so the agent can fix the file on its own.
 3. **Deterministic Layout.** Once the file passes, layout code made for that diagram type places each part, attaches the connections, positions the labels, and draws lines that don't run into each other.
 4. **Schema Output and Rendering.** The result is a JSON layout file. You can open it in the built-in viewer to explore in 2D or 3D and export images, or use it in other tools.
 
