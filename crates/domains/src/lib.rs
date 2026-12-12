@@ -1,5 +1,3 @@
-//! Built-in domain catalogs and engines.
-
 use plzdiagram_core::{DiagramSpec, Issue, validate_with_catalog};
 
 pub mod electrical;
