@@ -1,5 +1,7 @@
-use plzdiagram_core::DiagramSpec;
-use plzdiagram_domains::electrical::layout::layout;
+use std::{env, fs};
+
+use plzdiagram_core::{DiagramSpec, ExportFormat, Exporter, Geometry, Scene};
+use plzdiagram_domains::electrical::{layout::layout, svg::SvgExporter};
 
 /// Build a spec from "id:type ..." parts and "from-to ..." wires.
 fn circuit(parts: &str, wires: &str) -> DiagramSpec {
@@ -19,20 +21,112 @@ fn circuit(parts: &str, wires: &str) -> DiagramSpec {
     serde_json::from_str(&json).unwrap()
 }
 
+/// Lay out a circuit and check every geometric promise the layout makes.
+fn check(spec: &DiagramSpec) -> Scene<[f64; 2]> {
+    let result = layout(spec).unwrap_or_else(|issues| panic!("{issues:#?}"));
+    assert_eq!(
+        format!("{result:?}"),
+        format!("{:?}", layout(spec).unwrap())
+    );
+    let Geometry::Plane(scene) = result.geometry else {
+        panic!("expected a 2d scene");
+    };
+    assert!(spec.nodes.iter().all(|n| scene.nodes.contains_key(&n.id)));
+    let boxes: Vec<_> = scene.nodes.iter().collect();
+    for (i, (a_id, a)) in boxes.iter().enumerate() {
+        for (b_id, b) in &boxes[i + 1..] {
+            let overlap = (0..2).all(|k| a.min[k] < b.max[k] && b.min[k] < a.max[k]);
+            assert!(!overlap, "{a_id} and {b_id} overlap");
+        }
+    }
+    let pin = |endpoint: &str| {
+        let (id, port) = endpoint.split_once('.').unwrap();
+        scene.nodes[id].ports[port]
+    };
+    assert_eq!(scene.routes.len(), spec.edges.len());
+    for (edge, route) in spec.edges.iter().zip(&scene.routes) {
+        assert!(route.len() >= 2, "wire needs two points");
+        assert_eq!(route.first(), Some(&pin(&edge.from)));
+        assert_eq!(route.last(), Some(&pin(&edge.to)));
+        for segment in route.windows(2) {
+            let [a, b] = [segment[0], segment[1]];
+            assert!(
+                a != b && (a[0] == b[0] || a[1] == b[1]),
+                "bad segment in {route:?}"
+            );
+            for (id, part) in &scene.nodes {
+                let span = |k: usize| a[k].min(b[k]) < part.max[k] && a[k].max(b[k]) > part.min[k];
+                assert!(!(span(0) && span(1)), "{route:?} runs through {id}");
+            }
+        }
+    }
+    let battery = spec.nodes.iter().find(|n| n.kind == "battery").unwrap();
+    let battery_right = scene.nodes[&battery.id].max[0];
+    for (id, part) in &scene.nodes {
+        assert!(
+            id == &battery.id || part.min[0] >= battery_right,
+            "{id} is left of the battery"
+        );
+    }
+    scene
+}
+
 #[test]
-fn parallel_branches_are_recognised_but_not_drawn_yet() {
-    let spec = circuit(
+fn two_resistors_in_parallel_are_rungs() {
+    let scene = check(&circuit(
         "B1:battery R1:resistor R2:resistor",
         "B1.positive-R1.a B1.positive-R2.a R1.b-B1.negative R2.b-B1.negative",
-    );
-    let issues = layout(&spec).unwrap_err();
-    let paths: Vec<_> = issues.iter().map(|i| i.path.as_str()).collect();
-    assert_eq!(paths, ["/edges/1/from", "/edges/3/to"]);
+    ));
+    let [r1, r2] = ["R1", "R2"].map(|id| &scene.nodes[id]);
+    assert_eq!(r1.min[1], r2.min[1], "rungs side by side");
     assert!(
-        issues
-            .iter()
-            .all(|i| i.code == "unsupported_topology" && i.message.contains("not drawn yet"))
+        r1.max[1] - r1.min[1] > r1.max[0] - r1.min[0],
+        "rungs are upright"
     );
+}
+
+#[test]
+fn resistor_then_two_leds_in_parallel() {
+    let json = include_str!("../../../examples/electrical/parallel.json");
+    let scene = check(&serde_json::from_str(json).unwrap());
+    let [r1, d1, d2] = ["R1", "D1", "D2"].map(|id| &scene.nodes[id]);
+    assert!(r1.max[1] <= d1.min[1], "the resistor sits on the top rail");
+    assert_eq!(d1.min[1], d2.min[1]);
+}
+
+/// Regenerate with `UPDATE_GOLDEN=1 cargo test --locked`, then look at the SVG before committing.
+#[test]
+fn parallel_example_matches_golden_svg() {
+    let golden = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/electrical/parallel.svg"
+    );
+    let json = include_str!("../../../examples/electrical/parallel.json");
+    let resolved = layout(&serde_json::from_str(json).unwrap()).unwrap();
+    let actual = SvgExporter.export(&resolved, ExportFormat::Svg).unwrap();
+    let actual = String::from_utf8(actual).unwrap();
+    if env::var("UPDATE_GOLDEN").as_deref() == Ok("1") {
+        fs::write(golden, &actual).unwrap();
+    }
+    let expected = fs::read_to_string(golden).expect("golden file; run with UPDATE_GOLDEN=1");
+    // A Windows checkout may turn line endings into CRLF.
+    assert_eq!(actual, expected.replace("\r\n", "\n"));
+}
+
+#[test]
+fn parallel_pair_nested_in_a_series_chain_inside_a_parallel_block() {
+    let scene = check(&circuit(
+        "B1:battery R1:resistor D1:led D2:led R3:resistor R2:resistor",
+        "B1.positive-R1.a B1.positive-R2.a R1.b-D1.anode R1.b-D2.anode D1.cathode-R3.a \
+         D2.cathode-R3.a R3.b-B1.negative R2.b-B1.negative",
+    ));
+    let [r1, d1, d2, r3, r2] = ["R1", "D1", "D2", "R3", "R2"].map(|id| &scene.nodes[id]);
+    assert!(
+        r1.max[1] <= d1.min[1] && d1.max[1] <= r3.min[1],
+        "R1, LEDs, R3 top to bottom"
+    );
+    assert_eq!(d1.min[1], d2.min[1]);
+    assert_eq!(r1.min[1], r2.min[1], "the chain and R2 are side by side");
 }
 
 #[test]
@@ -57,6 +151,35 @@ fn a_bridge_or_shorted_battery_is_rejected() {
             ("unsupported_topology", path)
         );
         assert!(issue.message.contains(named), "{issue:#?}");
-        assert!(issue.hint.contains("Only series loops are supported"));
+        assert!(
+            issue
+                .hint
+                .contains("Only series-parallel circuits are supported")
+        );
     }
+}
+
+#[test]
+fn long_labels_leave_room_before_the_next_rung() {
+    let mut spec: DiagramSpec =
+        serde_json::from_str(include_str!("../../../examples/electrical/parallel.json")).unwrap();
+    spec.nodes[2].label = Some("Red indicator LED".into());
+    let scene = check(&spec);
+    let first = &scene.nodes["D1"];
+    let next = &scene.nodes["D2"];
+    assert!(first.max[0] + 4.0 + 170.0 < next.min[0]);
+    assert_eq!(next.ports["anode"][0] % 20.0, 0.0);
+}
+
+#[test]
+fn nested_rungs_reserve_space_for_ids_and_battery_labels() {
+    let mut spec = circuit(
+        "B:battery R:resistor long_resistor_name:resistor X:resistor Y:resistor",
+        "B.positive-R.a B.positive-Y.a R.b-X.a R.b-long_resistor_name.a X.b-B.negative long_resistor_name.b-B.negative Y.b-B.negative",
+    );
+    spec.nodes[0].label = Some("Power supply 9V".into());
+    let scene = check(&spec);
+    assert!(scene.nodes["B"].max[0] + 154.0 < scene.nodes["R"].min[0]);
+    assert!(scene.nodes["long_resistor_name"].max[0] + 184.0 < scene.nodes["X"].min[0]);
+    assert!(scene.nodes["X"].max[0] < scene.nodes["Y"].min[0]);
 }

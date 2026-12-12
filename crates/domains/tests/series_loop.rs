@@ -104,9 +104,7 @@ fn example_is_a_series_loop() {
 #[test]
 fn circuits_that_are_not_one_series_loop_are_rejected() {
     let parts = "B1:battery R1:resistor D1:led R2:resistor";
-    let branch = "B1.positive-R1.a R1.b-D1.anode R1.b-R2.a D1.cathode-B1.negative R2.b-B1.negative";
     let cases = [
-        (circuit(parts, branch), "/edges/2/from"),
         (
             circuit(parts, "B1.positive-R1.a R1.b-B1.negative"),
             "/nodes/2",
@@ -124,11 +122,10 @@ fn circuits_that_are_not_one_series_loop_are_rejected() {
         let first = (issues[0].code, issues[0].path.as_str());
         assert_eq!(first, ("unsupported_topology", path), "{issues:#?}");
         assert!(issues.iter().all(|i| i.code == "unsupported_topology"));
-        assert!(
-            issues
-                .iter()
-                .all(|i| i.hint.contains("Only series loops are supported"))
-        );
+        assert!(issues.iter().all(|i| {
+            i.hint
+                .contains("Only series-parallel circuits are supported")
+        }));
     }
 }
 
