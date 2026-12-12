@@ -1,0 +1,132 @@
+use plzdiagram_core::{DiagramSpec, Geometry, Scene};
+use plzdiagram_domains::electrical::layout::layout;
+
+/// Build a spec from "id:type ..." parts and "from-to ..." wires.
+fn circuit(parts: &str, wires: &str) -> DiagramSpec {
+    let node = |part: &str| {
+        let (id, kind) = part.split_once(':').unwrap();
+        format!(r#"{{"id":"{id}","type":"{kind}"}}"#)
+    };
+    let edge = |wire: &str| {
+        let (from, to) = wire.split_once('-').unwrap();
+        format!(r#"{{"from":"{from}","to":"{to}"}}"#)
+    };
+    let list = |text: &str, item: &dyn Fn(&str) -> String| {
+        text.split_whitespace()
+            .map(item)
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    let (nodes, edges) = (list(parts, &node), list(wires, &edge));
+    let json = format!(r#"{{"domain":"electrical","nodes":[{nodes}],"edges":[{edges}]}}"#);
+    serde_json::from_str(&json).unwrap()
+}
+
+fn pin(scene: &Scene<[f64; 2]>, endpoint: &str) -> [f64; 2] {
+    let (id, port) = endpoint.split_once('.').unwrap();
+    scene.nodes[id].ports[port]
+}
+
+/// Lay out a series loop and check every geometric promise the layout makes.
+fn check(spec: &DiagramSpec) {
+    let result = layout(spec).unwrap_or_else(|issues| panic!("{issues:#?}"));
+    let Geometry::Plane(scene) = &result.geometry else {
+        panic!("expected a 2d scene");
+    };
+
+    assert_eq!(scene.nodes.len(), spec.nodes.len());
+    assert!(spec.nodes.iter().all(|n| scene.nodes.contains_key(&n.id)));
+
+    let boxes: Vec<_> = scene.nodes.iter().collect();
+    for (i, (a_id, a)) in boxes.iter().enumerate() {
+        assert!(a.min[0] < a.max[0] && a.min[1] < a.max[1]);
+        for (b_id, b) in &boxes[i + 1..] {
+            let apart = a.max[0] <= b.min[0]
+                || b.max[0] <= a.min[0]
+                || a.max[1] <= b.min[1]
+                || b.max[1] <= a.min[1];
+            assert!(apart, "{a_id} and {b_id} overlap");
+        }
+    }
+
+    assert_eq!(scene.routes.len(), spec.edges.len());
+    for (edge, route) in spec.edges.iter().zip(&scene.routes) {
+        assert_eq!(route.first(), Some(&pin(scene, &edge.from)));
+        assert_eq!(route.last(), Some(&pin(scene, &edge.to)));
+        for segment in route.windows(2) {
+            let [a, b] = [segment[0], segment[1]];
+            assert_ne!(a, b, "zero-length segment in {route:?}");
+            assert!(
+                a[0] == b[0] || a[1] == b[1],
+                "diagonal segment in {route:?}"
+            );
+        }
+    }
+
+    let battery = spec.nodes.iter().find(|n| n.kind == "battery").unwrap();
+    let battery_right = scene.nodes[&battery.id].max[0];
+    for (id, placement) in &scene.nodes {
+        assert!(
+            id == &battery.id || placement.min[0] >= battery_right,
+            "{id} is left of the battery"
+        );
+    }
+
+    let again = layout(spec).unwrap();
+    assert_eq!(format!("{result:?}"), format!("{again:?}"));
+}
+
+#[test]
+fn three_part_loop() {
+    check(&circuit(
+        "B1:battery R1:resistor D1:led",
+        "B1.positive-R1.a R1.b-D1.anode D1.cathode-B1.negative",
+    ));
+}
+
+#[test]
+fn four_part_loop_with_edges_in_any_order_and_direction() {
+    check(&circuit(
+        "D1:led R1:resistor B1:battery R2:resistor",
+        "B1.negative-D1.cathode R1.a-B1.positive D1.anode-R2.b R2.a-R1.b",
+    ));
+}
+
+#[test]
+fn example_is_a_series_loop() {
+    let spec = serde_json::from_str(include_str!(
+        "../../../examples/electrical/series-loop.json"
+    ));
+    check(&spec.unwrap());
+}
+
+#[test]
+fn circuits_that_are_not_one_series_loop_are_rejected() {
+    let parts = "B1:battery R1:resistor D1:led R2:resistor";
+    let branch = "B1.positive-R1.a R1.b-D1.anode R1.b-R2.a D1.cathode-B1.negative R2.b-B1.negative";
+    let cases = [
+        (circuit(parts, branch), "/edges/2/from"),
+        (
+            circuit(parts, "B1.positive-R1.a R1.b-B1.negative"),
+            "/nodes/2",
+        ),
+        (
+            circuit(
+                "B1:battery R1:resistor B2:battery",
+                "B1.positive-R1.a R1.b-B2.positive B2.negative-B1.negative",
+            ),
+            "/nodes/2/type",
+        ),
+    ];
+    for (spec, path) in cases {
+        let issues = layout(&spec).unwrap_err();
+        let first = (issues[0].code, issues[0].path.as_str());
+        assert_eq!(first, ("unsupported_topology", path), "{issues:#?}");
+        assert!(issues.iter().all(|i| i.code == "unsupported_topology"));
+        assert!(
+            issues
+                .iter()
+                .all(|i| i.hint.contains("Only series loops are supported"))
+        );
+    }
+}
