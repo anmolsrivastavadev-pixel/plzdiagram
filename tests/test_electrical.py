@@ -1,4 +1,5 @@
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -73,5 +74,31 @@ def test_every_component_accepts_its_documented_arguments():
         for kind in fields["type"]["enum"]:
             node = {"id": "X", "type": kind, "props": props}
             spec = {"domain": "electrical", "nodes": [node]}
+            if kind in {"voltmeter", "ammeter"}:
+                spec = json.loads(
+                    (EXAMPLES / "meters.json").read_text(encoding="utf-8")
+                )
+                meter = next(n for n in spec["nodes"] if n["type"] == kind)
+                if kind == "voltmeter":
+                    props["across"] = ["R1", "R2"]
+                meter["props"] = props
             SCHEMA.validate(spec)
             assert validate(json.dumps(spec)) == [], kind
+
+
+def test_cli_repair_for_misplaced_probe(tmp_path):
+    spec = json.loads((EXAMPLES / "meters.json").read_text(encoding="utf-8"))
+    spec["nodes"][4]["props"]["across"] = ["R1"]
+    SCHEMA.validate(spec)
+    path = tmp_path / "meter.json"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    args = ["plzdiagram", "validate", str(path)]
+    result = subprocess.run(args, capture_output=True, text=True, check=False)
+    assert result.returncode == 1
+    (issue,) = json.loads(result.stdout)
+    assert issue["code"] == "not_parallel"
+    assert issue["path"] == "/nodes/4/props/across"
+    assert "V1.negative" in issue["hint"]
+    spec["edges"][-1]["to"] = "R1.b"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    assert json.loads(subprocess.check_output(args)) == []

@@ -1,5 +1,6 @@
 //! Electrical input checks. Layout is still independent of validation.
 pub mod catalog;
+mod topology;
 pub use catalog::CATALOG;
 use plzdiagram_core::{DiagramSpec, Issue, Node};
 use serde_json::Value;
@@ -58,6 +59,9 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
                 format!("Choose one of {kinds}."),
             ));
         }
+    }
+    if issues.is_empty() {
+        topology::check(spec, issues);
     }
 }
 
