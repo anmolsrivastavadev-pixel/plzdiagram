@@ -166,8 +166,13 @@ fn column_width(spec: &DiagramSpec, index: usize) -> f64 {
     SLOT.max((required / GRID).ceil() * GRID)
 }
 
-/// Lay out a series-parallel circuit around one battery.
-pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
+struct Topology<'a> {
+    circuit: Circuit,
+    tree: Tree,
+    ground: Option<(usize, bool, &'a plzdiagram_core::Node)>,
+}
+
+fn topology(spec: &DiagramSpec) -> Result<Topology<'_>, Vec<Issue>> {
     let issues = crate::validate(spec);
     if !issues.is_empty() {
         return Err(issues);
@@ -205,6 +210,79 @@ pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
         ground = Some((index, circuit.wires.remove(index)[0] == pin, node));
     }
     let tree = reduce(spec, &circuit)?;
+    Ok(Topology {
+        circuit,
+        tree,
+        ground,
+    })
+}
+
+/// Describe connections in electrical order, independent of node and wire order.
+/// Imported scenes outside the supported topology still get a part inventory.
+pub(super) fn description(spec: &DiagramSpec) -> String {
+    fn part(n: &plzdiagram_core::Node) -> String {
+        let kind = if n.kind == "led" { "LED" } else { &n.kind };
+        let label = part_label(n);
+        if n.kind == SOURCE && label != n.id {
+            format!("battery {} ({label})", n.id)
+        } else {
+            format!("{kind} {label}")
+        }
+    }
+    fn path(tree: &Tree, spec: &DiagramSpec) -> String {
+        match tree {
+            Tree::Part(i, _) => part(&spec.nodes[*i]),
+            Tree::Series(items) => items
+                .iter()
+                .map(|item| path(item, spec))
+                .collect::<Vec<_>>()
+                .join(", then "),
+            Tree::Parallel(items) => {
+                let branches = items
+                    .iter()
+                    .map(|item| format!("({})", path(item, spec)))
+                    .collect::<Vec<_>>()
+                    .join(" and ");
+                format!("{} parallel branches {branches}", items.len())
+            }
+        }
+    }
+
+    let Ok(Topology {
+        circuit,
+        tree,
+        ground,
+    }) = topology(spec)
+    else {
+        if spec.nodes.is_empty() {
+            return "Empty electrical diagram.".into();
+        }
+        return format!(
+            "Electrical diagram containing {}.",
+            spec.nodes.iter().map(part).collect::<Vec<_>>().join(", ")
+        );
+    };
+    let source = part(&spec.nodes[circuit.battery]);
+    let mut text = format!(
+        "From the positive terminal of {source} through {} to the negative terminal.",
+        path(&tree, spec)
+    );
+    if let Some((_, _, reference)) = ground {
+        text.push_str(&format!(
+            " Ground {} connects to the negative terminal.",
+            reference.id
+        ));
+    }
+    text
+}
+
+/// Lay out a series-parallel circuit around one battery.
+pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
+    let Topology {
+        circuit,
+        tree,
+        ground,
+    } = topology(spec)?;
     let mut result = place(spec, &circuit, &tree);
     if let Some((index, reversed, node)) = ground
         && let Geometry::Plane(scene) = &mut result.geometry
