@@ -1,0 +1,95 @@
+# AGENTS.md
+
+Context for coding agents (Claude Code, OpenCode, Codex, ...) working on this repo.
+Read this before changing anything. Keep it short and true; update it when reality changes.
+README.md has the full setup and check commands; this file is the summary.
+
+## What plzdiagram is
+
+An agent-first diagram framework. The AI writes **what** to draw as a JSON spec
+(nodes, edges, domain); plzdiagram does the **how**: validation, then a deterministic
+layout that a viewer or another app can draw.
+
+The validator is the heart of it. Every problem it reports should say **what** is wrong,
+**where** (a JSON Pointer such as `/edges/0/to`), and **how to fix it**, so an agent can
+read the errors and correct its own spec in a loop. Today issues have a `code`, a `path`
+and a `message`, but no fix hint yet (for example, `unknown_node` does not list the
+valid node IDs). New errors should include one.
+
+## Status: what is built vs planned
+
+Built:
+- Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
+  and unknown edge endpoints (`unknown_node`). Port names after the dot are unchecked.
+- Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]` and the
+  `plzdiagram validate spec.json` command (prints a JSON list; exit 0 ok, 1 issues,
+  2 unreadable or malformed input).
+- Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
+- Tauri 2 desktop app that opens a minimal window.
+
+Planned, not built: layout, domain rules, drawing in the viewer, SVG and PNG export.
+`crates/domains` reserves `flowchart`, `electrical` and `math`, all with no engine.
+The old Pydantic models, catalog loader, `render` command and MCP placeholder were
+removed when the core moved to Rust.
+
+## Decisions
+
+- No custom diagram language. Input is JSON checked against the schema.
+- The Rust core is the single source of truth. Python and the desktop app are thin
+  front ends over it with no logic of their own.
+- The Rust models define the format. After changing a field, regenerate the schemas
+  and TypeScript types and commit them together (CI fails on drift).
+- Don't build out a domain (catalog, rules, layout) until the team agrees which
+  comes first. Keep core code domain-neutral.
+
+## Repo layout
+
+```
+crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
+                   Exporter traits, bin/schemas.rs (writes schemas/)
+crates/domains/    Rust: reserved domains (flowchart, electrical, math), no engines yet
+crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
+python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
+apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
+                   src/generated/ (types made from the schemas)
+schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
+examples/          hello.json
+tests/             Python tests; tests/contracts/ hand-written JSON fixtures
+```
+
+## How to run
+
+Needs Git with SHA-256 support, rustup (toolchain is pinned in `rust-toolchain.toml`),
+uv, and Node.js 24 for the desktop app.
+
+```bash
+uv sync --locked --python 3.13
+uv run plzdiagram validate examples/hello.json
+uv run python -m pytest -q
+cargo test --locked
+```
+
+After changing Rust models:
+
+```bash
+cargo run --locked --bin schemas
+npm run contracts --prefix apps/desktop
+```
+
+Desktop: `cd apps/desktop && npm ci && npm run tauri -- dev`.
+
+Before pushing, also run `cargo fmt --all --check`, `uv run ruff check python tests`
+and the clippy commands in README.md.
+
+## Rules
+
+- Never push to `main`. Branch as `yourname/short-topic`, open a pull request.
+- `main` requires a pull request and the four CI checks
+  `Build and test on ubuntu-24.04`, `windows-2025`, `macos-15` and `macos-15-intel`.
+  Each one runs Rust tests, schema drift, ruff, the wheel on Python 3.11 to 3.15,
+  a desktop build and clippy.
+- Small PRs: one task or less. Add or update tests with every change.
+- Keep README honest about what is built vs planned.
+- The repo uses **SHA-256** object hashes. Clone fresh. CI checks out with plain
+  `git fetch`, because `actions/checkout` can't handle SHA-256; don't switch it back.
+- Error messages are for an AI to read: specific, with location and a fix.
