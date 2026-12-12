@@ -7,4 +7,5 @@ publish.workspace = true
 
 [dependencies]
 plzdiagram-core.workspace = true
+same-file = "1"
 serde_json.workspace = true
