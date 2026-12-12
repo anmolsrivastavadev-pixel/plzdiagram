@@ -11,6 +11,10 @@ fn expect(spec: &DiagramSpec, code: &str, path: &str) {
     assert_eq!(issues.len(), 1, "{issues:?}");
     assert_eq!((issues[0].code, issues[0].path.as_str()), (code, path));
     assert!(!issues[0].hint.is_empty());
+    // The message names the meter, so an agent knows which one to fix.
+    let node: usize = path.split('/').nth(2).unwrap().parse().unwrap();
+    let id = &spec.nodes[node].id;
+    assert!(issues[0].message.contains(&format!("'{id}'")), "{issues:?}");
 }
 
 #[test]
