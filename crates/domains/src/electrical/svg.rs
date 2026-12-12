@@ -218,7 +218,7 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
             r#"<g class="part" data-node="{id}" data-type="{kind_attr}" {STROKE}>"#
         )
         .unwrap();
-        for shape in symbol(kind, placement, &mut bounds) {
+        for shape in symbol(kind, node, placement, &mut bounds) {
             writeln!(body, "{shape}").unwrap();
         }
         bounds.add(placement.min);
@@ -255,8 +255,34 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, padding:
 }
 
 /// Shapes for one part, drawn along the line from its first catalog pin to its second.
-fn symbol(kind: &str, placement: &Placement<Point>, bounds: &mut Bounds) -> Vec<String> {
+fn symbol(
+    kind: &str,
+    node: Option<&plzdiagram_core::Node>,
+    placement: &Placement<Point>,
+    bounds: &mut Bounds,
+) -> Vec<String> {
     let plain = || vec![rect(placement.min, placement.max)];
+    let prop = |key: &str| node?.props.get(key)?.as_str();
+    if kind == "ground"
+        && let Some(&[x, y]) = placement.ports.get("gnd")
+    {
+        let line = |a: f64, b: f64, c: f64, d: f64| {
+            format!(
+                r#"<line x1="{}" y1="{}" x2="{}" y2="{}"/>"#,
+                num(x + a),
+                num(y + b),
+                num(x + c),
+                num(y + d)
+            )
+        };
+        let mut shapes = vec![line(0., 0., 0., 16.), line(-9., 16., 9., 16.)];
+        match prop("symbol") {
+            Some("signal") => shapes.extend([line(-9., 16., 0., 26.), line(0., 26., 9., 16.)]),
+            Some("chassis") => shapes.extend([-5., 2., 9.].map(|a| line(a, 16., a - 4., 23.))),
+            _ => shapes.extend([line(-6., 20., 6., 20.), line(-3., 24., 3., 24.)]),
+        }
+        return shapes;
+    }
     let part = CATALOG.iter().find(|part| part.kind == kind);
     let pins = part.and_then(|part| {
         let pin = |i: usize| placement.ports.get(part.ports.get(i)?).copied();
@@ -297,7 +323,61 @@ fn symbol(kind: &str, placement: &Placement<Point>, bounds: &mut Bounds) -> Vec<
         let thin = |shape: String| shape.replace("/>", r#" stroke-width="0.75"/>"#);
         [line(t, 6.5, tip_t, tip_s), shape("polyline", &head)].map(thin)
     };
+    let circle = |t, r: f64| {
+        let [x, y] = at(t, 0.).map(num);
+        format!(r#"<circle cx="{x}" cy="{y}" r="{r}"/>"#)
+    };
     match kind {
+        "capacitor" => [
+            leads(-3., 3.),
+            [line(-3., -9., -3., 9.), line(3., -9., 3., 9.)],
+        ]
+        .concat(),
+        "inductor" => {
+            let mut shapes = leads(-12., 12.).to_vec();
+            let [x, y] = at(-12., 0.).map(num);
+            let mut path = format!("M{x} {y}");
+            for t in [-6., 0., 6., 12.] {
+                let [x, y] = at(t, 0.).map(num);
+                write!(path, " A3 3 0 0 1 {x} {y}").unwrap();
+            }
+            shapes.push(format!(r#"<path d="{path}"/>"#));
+            shapes
+        }
+        "switch" => {
+            let mut shapes = leads(-10., 10.).to_vec();
+            let blade = if prop("state") == Some("closed") {
+                line(-6., 0., 6., 0.)
+            } else {
+                line(-6., -1., 7., -9.)
+            };
+            shapes.extend([circle(-8., 2.), circle(8., 2.), blade]);
+            shapes
+        }
+        "lamp" => {
+            let mut shapes = leads(-10., 10.).to_vec();
+            shapes.extend([
+                circle(0., 10.),
+                line(-7., -7., 7., 7.),
+                line(-7., 7., 7., -7.),
+            ]);
+            shapes
+        }
+        "ammeter" | "voltmeter" => {
+            let mut shapes = leads(-10., 10.).to_vec();
+            let [x, y] = center.map(num);
+            let letter = if kind == "ammeter" { "A" } else { "V" };
+            shapes.extend([circle(0.,10.),format!(r#"<text x="{x}" y="{y}" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="black" stroke="none">{letter}</text>"#)]);
+            shapes
+        }
+        "diode" => [
+            leads(-6., 6.),
+            [
+                shape("polygon", &[(-6., -6.), (6., 0.), (-6., 6.)]),
+                line(6., -6., 6., 6.),
+            ],
+        ]
+        .concat(),
         // Long plate at the positive pin, short thick plate at the negative pin.
         "battery" => [
             leads(-3.0, 3.0).to_vec(),
