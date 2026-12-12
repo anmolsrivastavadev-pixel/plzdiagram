@@ -13,7 +13,6 @@ venv/
 .DS_Store
 .vscode/
 .idea/
-# rendered output while testing
 out/
 *.png
 !docs/**/*.png

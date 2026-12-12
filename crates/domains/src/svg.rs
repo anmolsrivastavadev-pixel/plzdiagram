@@ -55,8 +55,8 @@ impl Canvas {
             ));
         }
         for (key, value) in [("padding", self.padding), ("margin", margin)] {
-            if !value.is_finite() || value < 0.0 {
-                return Err(invalid(key, "Supply a finite non-negative number."));
+            if !(0.0..=10_000_000.0).contains(&value) {
+                return Err(invalid(key, "Supply a number from 0 to 10000000."));
             }
         }
 

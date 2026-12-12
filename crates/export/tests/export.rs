@@ -10,7 +10,10 @@ fn example() -> ResolvedLayout {
 }
 
 fn raster(canvas: Canvas) -> Pixmap {
-    let options = ExportOptions { canvas, ..Default::default() };
+    let options = ExportOptions {
+        canvas,
+        ..Default::default()
+    };
     let bytes = options.export(&example(), Png).unwrap();
     assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
     Pixmap::decode_png(&bytes).unwrap()
@@ -20,27 +23,39 @@ fn raster(canvas: Canvas) -> Pixmap {
 fn svg_matches_golden_and_png_contains_symbols_and_text() {
     let options = ExportOptions::default();
     let svg = options.export(&example(), Svg).unwrap();
-    assert_eq!(String::from_utf8(svg).unwrap(), include_str!("../../../examples/electrical/series-loop.svg").replace("\r\n", "\n"));
+    assert_eq!(
+        String::from_utf8(svg).unwrap(),
+        include_str!("../../../examples/electrical/series-loop.svg").replace("\r\n", "\n")
+    );
     let image = raster(Canvas::default());
     assert_eq!((image.width(), image.height()), (726, 672));
     assert_eq!(image.pixel(0, 0).unwrap().red(), 255);
     // Top wire, then the isolated "470 Ω" label above it.
     assert_eq!(image.pixel(150, 132).unwrap().red(), 0);
-    assert!((50..100).any(|y| (260..400).any(|x| image.pixel(x,y).unwrap().red() < 128)));
+    assert!((50..100).any(|y| (260..400).any(|x| image.pixel(x, y).unwrap().red() < 128)));
     for format in [Svg, Png, LayoutJson] {
-        assert_eq!(options.export(&example(), format).unwrap(), options.export(&example(), format).unwrap());
+        assert_eq!(
+            options.export(&example(), format).unwrap(),
+            options.export(&example(), format).unwrap()
+        );
     }
 }
 
 #[test]
 fn sizing_letterboxing_and_alpha() {
     for (width, height, scale, expected) in [
-        (Some(363), None, 1.0, (363,336)),
-        (None, Some(336), 2.0, (726,672)),
-        (None, None, 2.0, (1452,1344)),
-        (Some(500), Some(200), 1.0, (500,200)),
+        (Some(363), None, 1.0, (363, 336)),
+        (None, Some(336), 2.0, (726, 672)),
+        (None, None, 2.0, (1452, 1344)),
+        (Some(500), Some(200), 1.0, (500, 200)),
     ] {
-        let image = raster(Canvas { width, height, scale, background: None, ..Default::default() });
+        let image = raster(Canvas {
+            width,
+            height,
+            scale,
+            background: None,
+            ..Default::default()
+        });
         assert_eq!((image.width(), image.height()), expected);
         assert_eq!(image.pixel(0, 0).unwrap().alpha(), 0);
         assert!(image.pixels().iter().any(|p| (1..255).contains(&p.alpha())));
@@ -50,52 +65,151 @@ fn sizing_letterboxing_and_alpha() {
             assert!((0..200).any(|y| image.pixel(195, y).unwrap().alpha() > 0));
         }
     }
-    let image = raster(Canvas { width: Some(500), height: Some(200), background: Some([12,34,56]), ..Default::default() });
-    for x in [0,499] {
-        let p = image.pixel(x,0).unwrap();
-        assert_eq!([p.red(),p.green(),p.blue(),p.alpha()], [12,34,56,255]);
+    let image = raster(Canvas {
+        width: Some(500),
+        height: Some(200),
+        background: Some([12, 34, 56]),
+        ..Default::default()
+    });
+    for x in [0, 499] {
+        let p = image.pixel(x, 0).unwrap();
+        assert_eq!([p.red(), p.green(), p.blue(), p.alpha()], [12, 34, 56, 255]);
     }
 }
 
 #[test]
 fn json_round_trips_both_contracts_and_metadata() {
-    for scene in [example(), serde_json::from_str(include_str!("../../../tests/contracts/plane.json")).unwrap(),
-        serde_json::from_str(include_str!("../../../tests/contracts/space.json")).unwrap()] {
-        for pretty in [false,true] {
-            let options = ExportOptions { pretty, ..Default::default() };
+    for scene in [
+        example(),
+        serde_json::from_str(include_str!("../../../tests/contracts/plane.json")).unwrap(),
+        serde_json::from_str(include_str!("../../../tests/contracts/space.json")).unwrap(),
+    ] {
+        for pretty in [false, true] {
+            let options = ExportOptions {
+                pretty,
+                ..Default::default()
+            };
             let bytes = options.export(&scene, LayoutJson).unwrap();
             assert_eq!(bytes.contains(&b'\n'), pretty);
             let restored: ResolvedLayout = serde_json::from_slice(&bytes).unwrap();
-            assert_eq!(serde_json::to_value(&restored).unwrap(), serde_json::to_value(&scene).unwrap());
+            assert_eq!(
+                serde_json::to_value(&restored).unwrap(),
+                serde_json::to_value(&scene).unwrap()
+            );
         }
     }
 }
 
 #[test]
 fn vector_page_uses_points_and_fixed_margins() {
-    let options = ExportOptions { canvas: Canvas { width: Some(800), height: Some(400), ..Default::default() }, pdf_margin: 18.0, ..Default::default() };
+    let options = ExportOptions {
+        canvas: Canvas {
+            width: Some(800),
+            height: Some(400),
+            ..Default::default()
+        },
+        pdf_margin: 18.0,
+        ..Default::default()
+    };
     let bytes = options.export(&example(), Pdf).unwrap();
     assert!(bytes.starts_with(b"%PDF-"));
     let text = String::from_utf8_lossy(&bytes);
     assert!(text.trim_end().ends_with("%%EOF"));
     assert!(text.contains("/MediaBox [0 0 636 336]"));
     assert!(!text.contains("/Subtype /Image"));
-    let offset = text.rsplit_once("startxref").unwrap().1.split_whitespace().next().unwrap().parse::<usize>().unwrap();
+    let offset = text
+        .rsplit_once("startxref")
+        .unwrap()
+        .1
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .parse::<usize>()
+        .unwrap();
     assert!(bytes[offset..].starts_with(b"xref"));
 }
 
 #[test]
 fn invalid_options_and_geometry_are_rejected() {
-    for (width, scale, padding) in [(0,1.0,0.0),(1, f64::NAN, 0.0),(100,0.0,1.0),(100,1.0,-1.0),(20000,1.0,0.0),(7000,1.0,0.0)] {
-        let opts = ExportOptions { canvas: Canvas { width: Some(width), scale, padding, ..Default::default() }, ..Default::default() };
+    for (width, scale, padding) in [
+        (0, 1.0, 0.0),
+        (1, f64::NAN, 0.0),
+        (100, 0.0, 1.0),
+        (100, 1.0, -1.0),
+        (100, 1.0, f64::MAX),
+        (20000, 1.0, 0.0),
+        (7000, 1.0, 0.0),
+    ] {
+        let opts = ExportOptions {
+            canvas: Canvas {
+                width: Some(width),
+                scale,
+                padding,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
         assert!(opts.export(&example(), Png).is_err());
     }
     for invalid in [f64::NAN, f64::INFINITY, 0.0] {
         let mut diagram = example();
-        let Geometry::Plane(scene) = &mut diagram.geometry else { unreachable!() };
+        let Geometry::Plane(scene) = &mut diagram.geometry else {
+            unreachable!()
+        };
         scene.routes[0][0][1] = invalid;
-        for format in [Svg,Png,Pdf,LayoutJson] {
-            assert!(matches!(ExportOptions::default().export(&diagram,format), Err(ExportError::Diagram(_))));
+        for format in [Svg, Png, Pdf, LayoutJson] {
+            assert!(matches!(
+                ExportOptions::default().export(&diagram, format),
+                Err(ExportError::Diagram(_))
+            ));
         }
     }
+}
+
+#[test]
+fn zero_padding_keeps_wide_labels_and_strokes_inside_the_canvas() {
+    let mut diagram = example();
+    diagram.spec.nodes[2].label = Some("W".repeat(32));
+    let options = ExportOptions {
+        canvas: Canvas {
+            padding: 0.0,
+            background: None,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let bytes = options.export(&diagram, Png).unwrap();
+    let image = Pixmap::decode_png(&bytes).unwrap();
+    let (w, h) = (image.width(), image.height());
+    for y in 0..h {
+        for x in [0, w - 1] {
+            assert_eq!(image.pixel(x, y).unwrap().alpha(), 0);
+        }
+    }
+    for x in 0..w {
+        for y in [0, h - 1] {
+            assert_eq!(image.pixel(x, y).unwrap().alpha(), 0);
+        }
+    }
+}
+
+#[test]
+fn file_api_infers_format_and_preserves_read_only_destinations() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("scene.layout.json");
+    let options = ExportOptions::default();
+    let diagram = example();
+    options.write_file(&diagram, &path, None, None).unwrap();
+    let original = std::fs::read(&path).unwrap();
+    assert_eq!(original, serde_json::to_vec(&diagram).unwrap());
+    let permissions = path.metadata().unwrap().permissions();
+    let mut locked = permissions.clone();
+    locked.set_readonly(true);
+    std::fs::set_permissions(&path, locked).unwrap();
+    let result = options.write_file(&diagram, &path, Some(Svg), None);
+    std::fs::set_permissions(&path, permissions).unwrap();
+    assert!(matches!(result, Err(ExportError::Io(_))));
+    assert_eq!(std::fs::read(&path).unwrap(), original);
+    options.write_file(&diagram, &path, Some(Svg), None).unwrap();
+    assert!(std::fs::read(&path).unwrap().starts_with(b"<svg "));
 }

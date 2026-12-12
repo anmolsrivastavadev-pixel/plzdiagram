@@ -16,8 +16,13 @@ const USAGE: &str = "usage: render <spec.json> <out.svg|png|layout.json|pdf> [op
   --margin POINTS               additional PDF page margin";
 
 fn main() -> ExitCode {
-    let args = std::env::args_os().skip(1).map(|arg| arg.into_string()).collect::<Result<Vec<_>, _>>();
-    let Ok(args) = args else { return fail("paths and arguments must be UTF-8"); };
+    let args = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string())
+        .collect::<Result<Vec<_>, _>>();
+    let Ok(args) = args else {
+        return fail("paths and arguments must be UTF-8");
+    };
     if matches!(args.as_slice(), [flag] if flag == "--help" || flag == "-h") {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
@@ -58,10 +63,13 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             "--pretty" => options.pretty = true,
             "--transparent" => options.canvas.background = None,
             "--background" => {
-                let color = value()?.strip_prefix('#')
+                let color = value()?
+                    .strip_prefix('#')
                     .filter(|s| s.len() == 6 && s.bytes().all(|c| c.is_ascii_hexdigit()))
                     .ok_or("use --background '#rrggbb', for example '#ffffff'")?;
-                let [_, r, g, b] = u32::from_str_radix(color, 16).map_err(|e| e.to_string())?.to_be_bytes();
+                let [_, r, g, b] = u32::from_str_radix(color, 16)
+                    .map_err(|e| e.to_string())?
+                    .to_be_bytes();
                 options.canvas.background = Some([r, g, b]);
             }
             _ => return Err(format!("unknown option {arg}\n{USAGE}")),
@@ -70,7 +78,8 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     let [input, output] = paths.as_slice() else {
         return Err(USAGE.into());
     };
-    let format = format.or_else(|| ExportFormat::infer(Path::new(output)))
+    let format = format
+        .or_else(|| ExportFormat::infer(Path::new(output)))
         .ok_or_else(|| ExportError::UnsupportedFormat.to_string())?;
     if seen.contains("--transparent") && seen.contains("--background") {
         return Err("choose either --transparent or --background".into());
@@ -78,7 +87,11 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     if format != ExportFormat::Pdf && seen.contains("--margin") {
         return Err("--margin applies only to PDF".into());
     }
-    if format == ExportFormat::LayoutJson && seen.iter().any(|arg| !matches!(*arg, "--format" | "--pretty")) {
+    if format == ExportFormat::LayoutJson
+        && seen
+            .iter()
+            .any(|arg| !matches!(*arg, "--format" | "--pretty"))
+    {
         return Err("layout JSON accepts only --format and --pretty".into());
     }
     Ok(render(input, output, format, options))

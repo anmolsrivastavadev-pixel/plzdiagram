@@ -173,21 +173,24 @@ impl ExportOptions {
         let bytes = self.export(layout, format)?;
         match fs::symlink_metadata(path) {
             Ok(metadata) => {
-                if let Some(input) = source
-                    && input == &Handle::from_path(path).map_err(ExportError::Io)?
-                {
-                    return Err(ExportError::SameFile);
-                }
                 if !metadata.is_file() || metadata.permissions().readonly() {
                     return Err(ExportError::Io(io::Error::other(
                         "choose a writable regular file, not a directory, link or read-only file",
                     )));
                 }
+                if let Some(input) = source
+                    && input == &Handle::from_path(path).map_err(ExportError::Io)?
+                {
+                    return Err(ExportError::SameFile);
+                }
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(e) => return Err(ExportError::Io(e)),
         }
-        let dir = path.parent().unwrap_or_else(|| Path::new("."));
+        let dir = path
+            .parent()
+            .filter(|dir| !dir.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
         let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(ExportError::Io)?;
         tmp.write_all(&bytes).map_err(ExportError::Io)?;
         tmp.as_file().sync_all().map_err(ExportError::Io)?;

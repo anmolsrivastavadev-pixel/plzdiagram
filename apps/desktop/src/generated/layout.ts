@@ -16,9 +16,6 @@ export interface ResolvedLayout {
   spec: DiagramSpec;
   version: Version;
 }
-/**
- * Positions and port anchors are absolute. Routes follow spec edge order.
- */
 export interface Scene {
   nodes: {
     [k: string]: Placement;
@@ -26,27 +23,12 @@ export interface Scene {
   routes: [number, number][][];
 }
 export interface Placement {
-  /**
-   * @minItems 2
-   * @maxItems 2
-   */
   max: [number, number];
-  /**
-   * @minItems 2
-   * @maxItems 2
-   */
   min: [number, number];
   ports: {
-    /**
-     * @minItems 2
-     * @maxItems 2
-     */
     [k: string]: [number, number];
   };
 }
-/**
- * Positions and port anchors are absolute. Routes follow spec edge order.
- */
 export interface Scene2 {
   nodes: {
     [k: string]: Placement2;
@@ -54,21 +36,9 @@ export interface Scene2 {
   routes: [number, number, number][][];
 }
 export interface Placement2 {
-  /**
-   * @minItems 3
-   * @maxItems 3
-   */
   max: [number, number, number];
-  /**
-   * @minItems 3
-   * @maxItems 3
-   */
   min: [number, number, number];
   ports: {
-    /**
-     * @minItems 3
-     * @maxItems 3
-     */
     [k: string]: [number, number, number];
   };
 }

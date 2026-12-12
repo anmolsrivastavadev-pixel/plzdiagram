@@ -8,7 +8,7 @@ after changing a field. Both schemas use JSON Schema Draft 2020-12.
   default to `0.1-draft` for the existing example. Edge endpoints use a node
   ID with an optional dot and port name.
 - [Resolved layout](layout.schema.json) requires a version, the source spec,
-  and one scene. It is a draft contract for future processor output.
+  and one scene. Rust `render` writes this draft contract as `.layout.json`.
   Unknown versions are rejected. Changes to the draft can break consumers.
   Before stabilizing it, incompatible changes need a new version and fixtures.
 
@@ -29,4 +29,5 @@ the corresponding spec edges and list points from source to destination.
 
 Schema validation checks shape and dimension. It cannot verify that the
 placements cover every node, bounds are ordered, or routes attach to the
-correct ports. Those checks belong to future layout work.
+correct ports. `ResolvedLayout::check_geometry` checks placement coverage, ordered finite bounds,
+route counts and named endpoint anchors before export.
