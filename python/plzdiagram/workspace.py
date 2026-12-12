@@ -74,8 +74,6 @@ def execute(db, args, seed):
         return data, DATABASE
 
     spec = json.loads(data)
-    if not isinstance(spec, dict):
-        raise ValueError("expected a JSON object matching spec.schema.json")
     if args.command == "add":
         item = {"id": args.id, "type": args.type}
         if args.props is not None:
@@ -94,6 +92,8 @@ def execute(db, args, seed):
 
 
 def valid(data):
+    if data.lstrip().startswith(b"["):
+        raise ValueError("expected a JSON object matching spec.schema.json")
     ok, issues = _native.process_json(data, False)
     if not ok:
         sys.stdout.buffer.writelines((issues, b"\n"))

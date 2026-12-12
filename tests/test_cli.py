@@ -45,6 +45,7 @@ def test_failed_edits_preserve_selection_and_spec(plz):
     before = plz("show")
     plz("use", "missing", status=2)
     plz("new", "loop", status=2)
+    plz("new", "invalid", "--from", "[]", status=2)
     plz("add", "X", "resistor", "--props", "{", status=2)
     (issue,) = json.loads(plz("connect", "R1.bad", "B1.negative", status=1))
     assert issue["code"] == "unknown_port" and issue["path"] == "/edges/3/from"

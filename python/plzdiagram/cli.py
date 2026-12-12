@@ -68,14 +68,15 @@ def write_svg(output, source, svg):
                 raise ValueError(f"choose an SVG path different from {path}")
 
     # Replace only after the entire SVG has been written successfully.
-    file = NamedTemporaryFile(dir=output.parent, delete=False)
-    temp = Path(file.name)
+    temp = None
     try:
-        with file:
+        with NamedTemporaryFile(dir=output.parent, delete=False) as file:
+            temp = Path(file.name)
             file.write(svg)
         temp.replace(output)
     finally:
-        temp.unlink(missing_ok=True)
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def process(data, render=False, output=None, source=None):
