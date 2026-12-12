@@ -502,36 +502,58 @@ impl Sheet<'_> {
         self.circuit.wires.iter().map(route).collect()
     }
 
-    /// A ladder: parts before the first parallel block go left to right along the top
-    /// rail, the rest hangs upright from the top rail to the bottom rail.
+    /// Place a rail from the battery outwards and return the first free rung axis.
+    /// On the bottom rail we visit parts in reverse, with their entry pins on the right.
+    fn rail<'a>(
+        &mut self,
+        pins: &mut BTreeMap<Pin, (Point, Point)>,
+        parts: impl Iterator<Item = &'a Tree>,
+        direction: Point,
+        y: f64,
+    ) -> f64 {
+        let mut x = column_width(self.spec, self.circuit.battery);
+        for part in parts {
+            let &Tree::Part(node, entry) = part else {
+                unreachable!("series blocks are flattened")
+            };
+            let extra = ((column_width(self.spec, node) - SLOT) / (2.0 * GRID)).ceil() * GRID;
+            x += extra;
+            let ends = self.put((node, entry), direction, [x, y]);
+            x += SLOT + extra;
+            pins.insert((node, entry), (ends[0], ends[0]));
+            pins.insert((node, 1 - entry), (ends[1], ends[1]));
+        }
+        x
+    }
+
+    /// Keep the first through last parallel blocks upright, including any parts
+    /// between them. The outer series parts occupy the outgoing and return rails.
     fn ladder(&mut self, tree: &Tree) -> Vec<Vec<Point>> {
         let items = match tree {
             Tree::Series(items) => items.as_slice(),
             tree => std::slice::from_ref(tree),
         };
-        let first = items.iter().position(|t| matches!(t, Tree::Parallel(_)));
-        let first = first.unwrap_or(items.len());
-        let rest = match &items[first..] {
-            [one] => one.clone(),
-            more => Tree::Series(more.to_vec()),
-        };
+        let parallel = |t: &Tree| matches!(t, Tree::Parallel(_));
+        let first = items
+            .iter()
+            .position(parallel)
+            .expect("ladder has a parallel block");
+        let last = items.iter().rposition(parallel).unwrap();
+        let rungs = &items[first..=last];
+        let height = rungs.iter().map(Tree::height).sum();
+
         // Each pin's position and the point where it meets its net's rail.
         let mut pins = BTreeMap::new();
-        let battery = self.circuit.battery;
-        let mut x = column_width(self.spec, battery);
-        for item in &items[..first] {
-            let &Tree::Part(node, entry) = item else {
-                unreachable!("series blocks are flattened")
-            };
-            let extra = ((column_width(self.spec, node) - SLOT) / (2.0 * GRID)).ceil() * GRID;
-            x += extra;
-            let ends = self.put((node, entry), TRAVEL[1], [x, 0.0]);
-            x += SLOT + extra;
-            pins.insert((node, entry), (ends[0], ends[0]));
-            pins.insert((node, 1 - entry), (ends[1], ends[1]));
+        let top = self.rail(&mut pins, items[..first].iter(), TRAVEL[1], 0.0);
+        let bottom = self.rail(&mut pins, items[last + 1..].iter().rev(), TRAVEL[3], height);
+        let x = top.max(bottom);
+        let mut y = 0.0;
+        for block in rungs {
+            let end = y + block.height();
+            self.upright(&mut pins, block, x, [y, end]);
+            y = end;
         }
-        let height = rest.height();
-        self.upright(&mut pins, &rest, x, [0.0, height]);
+        let battery = self.circuit.battery;
         let [low, high] = self.put((battery, 1), TRAVEL[0], [0.0, snap(height / 2.0)]);
         pins.insert((battery, 1), (low, [0.0, height]));
         pins.insert((battery, 0), (high, [0.0, 0.0]));
