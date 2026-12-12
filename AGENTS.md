@@ -12,7 +12,9 @@ Pipeline: `spec (JSON)` -> `validate` -> `layout` -> `render` (SVG, PNG from the
 
 The validator is the heart of it. Every problem it reports must say **what** is wrong,
 **where** (e.g. `edges[2]`), and **how to fix it** (e.g. the valid options), so an agent
-can read the errors and correct its own spec in a loop.
+can read the errors and correct its own spec in a loop. This is the target: today only
+the unknown-reference error lists valid options; the duplicate-id error has no fix hint
+yet (T3). New errors must meet the full contract.
 
 ## Status: what is built vs planned
 
