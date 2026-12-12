@@ -233,5 +233,8 @@ fn parallel_circuit_exports_share_the_resolved_ladder() {
     assert_eq!(json, serde_json::to_vec(&diagram).unwrap());
     let svg = options.export(&diagram, Svg).unwrap();
     let expected = include_str!("../../../examples/electrical/parallel.svg");
-    assert_eq!(String::from_utf8(svg).unwrap(), expected.replace("\r\n", "\n"));
+    assert_eq!(
+        String::from_utf8(svg).unwrap(),
+        expected.replace("\r\n", "\n")
+    );
 }
