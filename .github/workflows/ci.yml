@@ -5,34 +5,78 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  tests:
-    name: tests
-    runs-on: ubuntu-latest
+  checks:
+    name: Build and test on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        os: [ubuntu-24.04, windows-2025, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
-      # This repo uses SHA-256 object hashes, which actions/checkout cannot
-      # fetch (it always creates a SHA-1 repo), so check out with plain git.
-      - name: Check out code
+      - name: Check out the event commit with SHA-256 Git
         run: |
           git init --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --depth=1 origin "${GITHUB_REF}"
+          git fetch --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          git log -1 --oneline
+          test "$(git rev-parse --show-object-format)" = sha256
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - name: Install Linux desktop prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
 
-      - name: Install dependencies
-        run: pip install -e ".[dev]"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
 
-      - name: Run tests
-        run: pytest -v
+      - name: Check core and generated contracts
+        run: |
+          cargo fmt --all --check
+          cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
+          cargo test --locked
+          cargo run --locked --bin schemas
+          npm ci --prefix apps/desktop
+          npm run contracts --prefix apps/desktop
+          git diff --exit-code -- schemas apps/desktop/src/generated
+          npm test --prefix apps/desktop
+
+      - name: Build the Python wheel once
+        run: |
+          uv sync --locked --no-install-project --python 3.13
+          uv run --no-sync ruff check python tests
+          uv run --no-sync ruff format --check python tests
+          uv run --no-sync maturin build --locked --out dist
+
+      - name: Test the installed wheel on standard CPython 3.11 through 3.15
+        run: |
+          for py in 3.11 3.12 3.13 3.14 3.15; do
+            uv sync --locked --no-install-project --python "$py"
+            uv pip install --no-deps dist/*.whl
+            uv run --no-sync python -m pytest -q
+          done
+
+      - name: Build desktop executable without installers
+        working-directory: apps/desktop
+        run: npm run tauri -- build --debug --no-bundle -- --locked
+
+      - name: Lint Rust
+        run: |
+          uv run --no-sync cargo clippy --workspace --locked --all-targets -- -D warnings
+          cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --locked --all-targets -- -D warnings

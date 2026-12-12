@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ResolvedLayout",
+  "type": "object",
+  "properties": {
+    "geometry": {
+      "$ref": "#/$defs/Geometry"
+    },
+    "spec": {
+      "$ref": "#/$defs/DiagramSpec"
+    },
+    "version": {
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "spec",
+    "geometry"
+  ],
+  "$defs": {
+    "DiagramSpec": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "type": "string"
+        },
+        "edges": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Node"
+          }
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "$ref": "#/$defs/Version",
+          "default": "0.1-draft"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "nodes"
+      ]
+    },
+    "Edge": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "Geometry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "dimension": {
+              "type": "string",
+              "const": "2d"
+            },
+            "scene": {
+              "$ref": "#/$defs/Scene"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "dimension",
+            "scene"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "dimension": {
+              "type": "string",
+              "const": "3d"
+            },
+            "scene": {
+              "$ref": "#/$defs/Scene2"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "dimension",
+            "scene"
+          ]
+        }
+      ]
+    },
+    "Node": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "props": {
+          "type": "object",
+          "additionalProperties": true,
+          "default": {}
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ]
+    },
+    "Placement": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "min": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "ports": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max",
+        "ports"
+      ]
+    },
+    "Placement2": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "min": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "ports": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max",
+        "ports"
+      ]
+    },
+    "Scene": {
+      "description": "Positions and port anchors are absolute. Routes follow spec edge order.",
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Placement"
+          }
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "nodes",
+        "routes"
+      ]
+    },
+    "Scene2": {
+      "description": "Positions and port anchors are absolute. Routes follow spec edge order.",
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Placement2"
+          }
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "nodes",
+        "routes"
+      ]
+    },
+    "Version": {
+      "type": "string",
+      "enum": [
+        "0.1-draft"
+      ]
+    }
+  }
+}
