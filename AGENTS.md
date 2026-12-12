@@ -20,14 +20,19 @@ Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
   and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
   (`unknown_port`). The electrical catalog defines pins for battery, resistor and LED.
+- Electrical series-loop layout (`electrical::layout::layout`): one battery upright on
+  the left, two-pin parts clockwise around a grid rectangle, right-angle wires. Anything
+  else (branches, dangling parts, two batteries) returns `unsupported_topology`.
+  Not yet wired into `Builtin::engine`, Python, the CLI or the desktop app.
 - Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]` and the
   `plzdiagram validate spec.json` command (prints a JSON list; exit 0 ok, 1 issues,
   2 unreadable or malformed input).
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that opens a minimal window.
 
-Planned, not built: layout, domain rules, drawing in the viewer, SVG and PNG export.
-`crates/domains` reserves `flowchart`, `electrical` and `math`, all with no engine.
+Planned, not built: parallel branches (ladder rungs), other domains' layout, domain
+rules, drawing in the viewer, SVG and PNG export. `crates/domains` reserves `flowchart`,
+`electrical` and `math`; none is registered as an engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader, `render` command and MCP placeholder were
 removed when the core moved to Rust.
@@ -53,13 +58,13 @@ removed when the core moved to Rust.
 ```
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
                    Exporter traits, bin/schemas.rs (writes schemas/)
-crates/domains/    Rust: built-in catalogs and domain-aware validation, no engines yet
+crates/domains/    Rust: built-in catalogs, domain-aware validation, electrical/layout.rs
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
 python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
-examples/          hello.json
+examples/          hello.json, electrical/series-loop.json
 tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```
 
