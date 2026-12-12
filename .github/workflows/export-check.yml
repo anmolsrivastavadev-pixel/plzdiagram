@@ -18,7 +18,10 @@ jobs:
         run: |
           cargo metadata --format-version 1 > /dev/null
           cargo fmt --all
-          git diff --no-color
+          echo BEGINLOCK
+          cat Cargo.lock
+          echo ENDLOCK
+          git diff --no-color -- '*.rs'
       - run: cargo test --locked
       - if: always()
         run: cargo clippy --locked --all-targets -- -D warnings
