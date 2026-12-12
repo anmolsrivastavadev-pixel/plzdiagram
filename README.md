@@ -32,7 +32,7 @@ a desktop viewer or another application can draw. The agent handles prompts
 and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
-duplicate node IDs, missing node references and electrical pins and properties. The desktop project builds
+duplicate node IDs, missing node references and electrical pins, properties and meter wiring. The desktop project builds
 a minimal window. Layout, additional domain rules, drawing, inspection, and SVG and PNG
 export are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
