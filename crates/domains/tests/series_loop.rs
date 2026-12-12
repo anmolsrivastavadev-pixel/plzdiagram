@@ -51,6 +51,7 @@ fn check(spec: &DiagramSpec) {
 
     assert_eq!(scene.routes.len(), spec.edges.len());
     for (edge, route) in spec.edges.iter().zip(&scene.routes) {
+        assert!(route.len() >= 2, "wire needs two points");
         assert_eq!(route.first(), Some(&pin(scene, &edge.from)));
         assert_eq!(route.last(), Some(&pin(scene, &edge.to)));
         for segment in route.windows(2) {
@@ -141,4 +142,53 @@ fn a_part_type_outside_the_catalog_is_an_unknown_component() {
         .unwrap_or_else(|| panic!("{issues:#?}"));
     assert_eq!(issue.path, "/nodes/1/type");
     assert!(issue.hint.contains("battery"));
+}
+
+#[test]
+fn redundant_wires_are_rejected_in_both_directions() {
+    for (extra, path) in [
+        ("R.a-R.a", "/edges/2/to"),
+        ("B.positive-R.a", "/edges/2"),
+        ("R.a-B.positive", "/edges/2"),
+    ] {
+        let spec = circuit(
+            "B:battery R:resistor",
+            &format!("B.positive-R.a R.b-B.negative {extra}"),
+        );
+        let issues = layout(&spec).unwrap_err();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(
+            (issues[0].code, issues[0].path.as_str()),
+            ("unsupported_topology", path)
+        );
+    }
+}
+
+#[test]
+fn series_walk_does_not_drop_a_disconnected_loop() {
+    let spec = circuit(
+        "B:battery R:resistor X:resistor Y:resistor",
+        "B.positive-R.a R.b-B.negative X.a-Y.b Y.a-X.b",
+    );
+    assert_eq!(layout(&spec).unwrap_err()[0].path, "/nodes/2");
+}
+
+#[test]
+fn long_series_loop_keeps_all_parts_and_routes() {
+    use std::fmt::Write;
+    let mut parts = String::from("B:battery");
+    let mut wires = String::from("B.positive-R0.a");
+    for i in 0..1000 {
+        write!(parts, " R{i}:resistor").unwrap();
+        if i > 0 {
+            write!(wires, " R{}.b-R{i}.a", i - 1).unwrap();
+        }
+    }
+    wires.push_str(" R999.b-B.negative");
+    let Geometry::Plane(scene) = layout(&circuit(&parts, &wires)).unwrap().geometry else {
+        panic!()
+    };
+    assert_eq!(scene.nodes.len(), 1001);
+    assert_eq!(scene.routes.len(), 1001);
+    assert!(scene.routes.iter().all(|r| r.len() >= 2));
 }
