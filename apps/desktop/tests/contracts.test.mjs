@@ -19,9 +19,10 @@ test("2D and 3D layouts require consistent coordinate dimensions", () => {
   assert.ok(!accepts(read("tests/contracts/invalid.json")));
 });
 
-test("generated layouts keep scene documentation without repeating tuple lengths", () => {
+test("generated layouts keep tuple dimensions without copying schema docs", () => {
   const layout = readFileSync("src/generated/layout.ts", "utf8");
-  assert.ok(layout.includes(read("schemas/layout.schema.json").$defs.Scene.description));
+  const scene = read("schemas/layout.schema.json").$defs.Scene;
+  assert.ok(scene.description && !layout.includes(scene.description));
   assert.doesNotMatch(layout, /@(?:min|max)Items/);
   assert.match(layout, /min: \[number, number\];/);
   assert.match(layout, /min: \[number, number, number\];/);

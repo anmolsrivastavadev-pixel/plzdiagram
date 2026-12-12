@@ -14,9 +14,6 @@ export interface ResolvedLayout {
   spec: DiagramSpec;
   version: Version;
 }
-/**
- * Positions and port anchors are absolute. Routes follow spec edge order.
- */
 export interface Scene {
   nodes: {
     [k: string]: Placement;
@@ -30,9 +27,6 @@ export interface Placement {
     [k: string]: [number, number];
   };
 }
-/**
- * Positions and port anchors are absolute. Routes follow spec edge order.
- */
 export interface Scene2 {
   nodes: {
     [k: string]: Placement2;

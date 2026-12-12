@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { compileFromFile } from "json-schema-to-typescript";
 
-const tupleBounds = /^ *\/\*\*\n +\* @minItems (\d+)\n +\* @maxItems \1\n +\*\/\n/gm;
+const generatedDocs = /^ *\/\*\*\n(?: +\* .*\n)* +\*\/\n/gm;
 
 await mkdir("src/generated", { recursive: true });
 for (const name of ["spec", "layout"]) {
@@ -9,5 +9,5 @@ for (const name of ["spec", "layout"]) {
     unknownAny: true,
     bannerComment: "",
   });
-  await writeFile(`src/generated/${name}.ts`, types.replace(tupleBounds, ""));
+  await writeFile(`src/generated/${name}.ts`, types.replace(generatedDocs, ""));
 }
