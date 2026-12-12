@@ -210,6 +210,8 @@ fn file_api_infers_format_and_preserves_read_only_destinations() {
     std::fs::set_permissions(&path, permissions).unwrap();
     assert!(matches!(result, Err(ExportError::Io(_))));
     assert_eq!(std::fs::read(&path).unwrap(), original);
-    options.write_file(&diagram, &path, Some(Svg), None).unwrap();
+    options
+        .write_file(&diagram, &path, Some(Svg), None)
+        .unwrap();
     assert!(std::fs::read(&path).unwrap().starts_with(b"<svg "));
 }
