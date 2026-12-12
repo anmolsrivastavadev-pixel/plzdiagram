@@ -1,5 +1,6 @@
 import json
 import subprocess
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -40,8 +41,10 @@ def test_shared_diagnostics():
 
 @pytest.mark.parametrize("bad", ["{", "{}", '{"domain":"x","nodes":[],"version":"v9"}'])
 def test_bad_input(bad):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as exc:
         validate(bad)
+    assert "line " in str(exc.value) and "column " in str(exc.value)
+    assert ("JSON syntax" if bad == "{" else "spec.schema.json") in str(exc.value)
 
 
 @pytest.mark.parametrize(
@@ -82,3 +85,74 @@ def test_contracts(schema, case, valid):
         )
         is valid
     )
+
+
+def test_electrical_port_repairs_work_in_library_and_cli(tmp_path):
+    spec = {
+        "domain": "electrical",
+        "nodes": [
+            {"id": "power", "type": "battery"},
+            {"id": "r", "type": "resistor"},
+            {"id": "light", "type": "led"},
+        ],
+        "edges": [
+            {"from": "power.positve", "to": "r.a"},
+            {"from": "r.b", "to": "light.positive"},
+            {"from": "light.cathode", "to": "power.negative"},
+        ],
+    }
+    path = tmp_path / "circuit.json"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    issues = validate(path.read_text(encoding="utf-8"))
+    assert [(i.code, i.path) for i in issues] == [
+        ("unknown_port", "/edges/0/from"),
+        ("unknown_port", "/edges/1/to"),
+    ]
+    assert "positve" in issues[0].message and "battery" in issues[0].message
+    assert "power.positive" in issues[0].hint and "power.negative" in issues[0].hint
+    assert "light.anode" in issues[1].hint and "light.cathode" in issues[1].hint
+    args = ["plzdiagram", "validate", str(path)]
+    result = subprocess.run(args, capture_output=True, text=True, check=False)
+    assert result.returncode == 1
+    assert json.loads(result.stdout) == [asdict(issue) for issue in issues]
+
+    spec["edges"][0]["from"] = "power.positive"
+    spec["edges"][1]["to"] = "light.anode"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    result = subprocess.run(args, capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == []
+
+
+@pytest.mark.parametrize(
+    "endpoint,code,repair",
+    [
+        ("r", None, None),
+        ("r.", "unknown_port", "r.a"),
+        ("r.a.extra", "unknown_port", "r.b"),
+        ("r.A", "unknown_port", "r.a"),
+        ("x.pin", "unknown_port", "Use 'x'"),
+        ("missing.pin", "unknown_node", "r, x"),
+    ],
+)
+def test_endpoint_resolution(endpoint, code, repair):
+    spec = {
+        "domain": "electrical",
+        "nodes": [{"id": "x", "type": "custom"}, {"id": "r", "type": "resistor"}],
+        "edges": [{"from": endpoint, "to": "x"}],
+    }
+    issues = validate(json.dumps(spec))
+    if code is None:
+        assert issues == []
+    else:
+        (issue,) = issues
+        assert (issue.code, issue.path) == (code, "/edges/0/from")
+        assert repair in issue.hint
+
+
+def test_domain_without_catalog_keeps_named_endpoints():
+    spec = {
+        "domain": "custom",
+        "nodes": [{"id": "r", "type": "resistor"}],
+        "edges": [{"from": "r.input", "to": "r.output"}],
+    }
+    assert validate(json.dumps(spec)) == []

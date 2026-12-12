@@ -12,6 +12,7 @@ class Issue:
     code: str
     path: str
     message: str
+    hint: str = ""
 
 
 def validate(spec_json: str) -> list[Issue]:
