@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="-30 -44 574 224" width="1722" height="672">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="-30 -44.08 550.67 226.67" width="1652" height="680">
 <title>Current through the loop and voltage across two resistors</title>
 <desc>From the positive terminal of battery B1 (9 V) through ammeter A1 100 mA range, then 2 parallel branches (resistor R1 100 Ω, then resistor R2 200 Ω) and (voltmeter V1 10 V range) to the negative terminal.</desc>
-<rect x="-30" y="-44" width="574" height="224" fill="white"/>
+<rect x="-30" y="-44.08" width="550.67" height="226.67" fill="white"/>
 <g class="wires" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <polyline points="0,60 0,0 120,0"/>
 <polyline points="160,0 280,0 280,20"/>
 <polyline points="280,60 280,100"/>
 <polyline points="280,140 280,160 0,160 0,100"/>
-<polyline points="400,20 400,0 280,0 280,20"/>
-<polyline points="400,60 400,160 0,160 0,100"/>
+<polyline points="400,60 400,0 280,0 280,20"/>
+<polyline points="400,100 400,160 0,160 0,100"/>
 </g>
 <circle cx="280" cy="0" r="2.5" fill="black"/>
 <circle cx="280" cy="160" r="2.5" fill="black"/>
@@ -39,10 +39,10 @@
 <text x="294" y="120" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">R2 200 Ω</text>
 </g>
 <g class="part" data-node="V1" data-type="voltmeter" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="400" y1="20" x2="400" y2="30"/>
-<line x1="400" y1="50" x2="400" y2="60"/>
-<circle cx="400" cy="40" r="10"/>
-<text x="400" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="black" stroke="none">V</text>
-<text x="414" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">V1 10 V range</text>
+<line x1="400" y1="60" x2="400" y2="70"/>
+<line x1="400" y1="90" x2="400" y2="100"/>
+<circle cx="400" cy="80" r="10"/>
+<text x="400" y="80" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="black" stroke="none">V</text>
+<text x="414" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">V1 10 V range</text>
 </g>
 </svg>
