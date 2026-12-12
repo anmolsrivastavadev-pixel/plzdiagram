@@ -34,8 +34,9 @@ and retries outside the project.
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references and electrical pin names. The desktop project builds
 a minimal window. The Rust core can lay out a single electrical series loop
-(not yet exposed to Python, the CLI or the desktop app). Other layouts, domain
-rules, drawing, inspection, and SVG and PNG export are planned. The geometry files in [tests/contracts](tests/contracts)
+and export it as SVG (`cargo run --bin render -- spec.json out.svg`); neither is
+in the Python CLI or the desktop app yet. Other layouts, domain rules, drawing
+in the viewer, inspection, and PNG export are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
 ## Architecture

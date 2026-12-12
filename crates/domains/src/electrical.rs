@@ -5,6 +5,7 @@ use plzdiagram_core::Component;
 use crate::Builtin;
 
 pub mod layout;
+pub mod svg;
 
 pub const DOMAIN: Builtin = Builtin {
     id: "electrical",
