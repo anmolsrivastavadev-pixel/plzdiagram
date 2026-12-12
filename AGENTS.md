@@ -20,6 +20,7 @@ Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
   and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
   (`unknown_port`). The electrical catalog defines pins and typed properties for the first 11 parts.
+  Rust checks voltmeter paths and ammeter placement after pin validation.
 - Electrical series-parallel layout (`electrical::layout::layout`): pins joined by wires
   form nets; parts reduce to a series/parallel tree between the battery's pins. A plain
   series loop goes clockwise around a grid rectangle; parallel branches become a ladder
