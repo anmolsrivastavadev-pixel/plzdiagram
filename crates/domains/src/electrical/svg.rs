@@ -61,6 +61,18 @@ fn points(points: &[Point]) -> String {
     pairs.join(" ")
 }
 
+fn check_xml(text: &str, path: String) -> Result<(), Issue> {
+    if let Some(c) = text.chars().find(|&c| !matches!(c, '\t' | '\n' | '\r' | ' '..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..='\u{10ffff}')) {
+        return Err(Issue {
+            code: "invalid_xml_character",
+            path,
+            message: format!("SVG cannot contain the character U+{:04X}.", c as u32),
+            hint: "Remove this character or replace it with a space before exporting.".into(),
+        });
+    }
+    Ok(())
+}
+
 fn escape(text: &str) -> String {
     let pairs = [
         ('&', "&amp;"),
@@ -93,6 +105,15 @@ fn draw(layout: &ResolvedLayout) -> Result<String, Issue> {
             hint: "Lay the circuit out with electrical::layout::layout, which returns 2d.".into(),
         });
     };
+    for (i, node) in layout.spec.nodes.iter().enumerate() {
+        for (field, value) in [
+            ("id", node.id.as_str()),
+            ("type", &node.kind),
+            ("label", node.label.as_deref().unwrap_or_default()),
+        ] {
+            check_xml(value, format!("/spec/nodes/{i}/{field}"))?;
+        }
+    }
     let mut bounds = Bounds(None);
     let mut body = format!("<g class=\"wires\" {STROKE}>\n");
     for route in &scene.routes {
@@ -103,6 +124,9 @@ fn draw(layout: &ResolvedLayout) -> Result<String, Issue> {
 
     for (id, placement) in &scene.nodes {
         let node = layout.spec.nodes.iter().find(|node| &node.id == id);
+        if node.is_none() {
+            check_xml(id, "/geometry/scene/nodes".into())?;
+        }
         let kind = node.map_or("", |node| node.kind.as_str());
         let text = node.and_then(|node| node.label.as_deref()).unwrap_or(id);
         let [id, kind_attr] = [id.as_str(), kind].map(escape);
