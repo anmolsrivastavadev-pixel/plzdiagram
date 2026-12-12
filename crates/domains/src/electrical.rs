@@ -4,6 +4,8 @@ use plzdiagram_core::Component;
 
 use crate::Builtin;
 
+pub mod layout;
+
 pub const DOMAIN: Builtin = Builtin {
     id: "electrical",
     engine: None,
