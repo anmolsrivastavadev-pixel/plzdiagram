@@ -77,7 +77,7 @@ impl<'a> Circuit<'a> {
             return Err(issue(
                 "unconnected_meter",
                 path,
-                "A meter lead is missing.",
+                format!("Meter '{}' has a lead with no wire.", node.id),
                 format!(
                     "Wire both '{}.positive' and '{}.negative'.",
                     node.id, node.id
@@ -88,7 +88,7 @@ impl<'a> Circuit<'a> {
             return Err(issue(
                 "shorted_meter",
                 path,
-                "Both leads share a net.",
+                format!("Both leads of meter '{}' are on the same net.", node.id),
                 "Connect the leads to distinct nets.",
             ));
         }
@@ -102,7 +102,7 @@ impl<'a> Circuit<'a> {
                 return Err(issue(
                     "not_in_series",
                     path,
-                    "The ammeter does not occupy a single series branch.",
+                    format!("Ammeter '{}' is not in series in a single branch.", node.id),
                     "Insert the meter into a wire with one unbranched end. Avoid bridging another part.",
                 ));
             }
@@ -117,7 +117,10 @@ impl<'a> Circuit<'a> {
                 return Err(issue(
                     "invalid_measurement_target",
                     format!("{path}/{i}"),
-                    format!("'{id}' is not a connected two-pin branch."),
+                    format!(
+                        "Voltmeter '{}' lists '{id}', which is not a connected two-pin branch.",
+                        node.id
+                    ),
                     "Name an existing two-pin component with both pins wired. Omit voltage probes.",
                 ));
             };
@@ -126,7 +129,10 @@ impl<'a> Circuit<'a> {
                 return Err(issue(
                     "not_parallel",
                     format!("{path}/{i}"),
-                    format!("The path breaks or loops at '{id}'."),
+                    format!(
+                        "The path of voltmeter '{}' breaks or loops at '{id}'.",
+                        node.id
+                    ),
                     "List consecutive components from the positive probe without revisiting a net.",
                 ));
             }
@@ -136,7 +142,10 @@ impl<'a> Circuit<'a> {
             return Err(issue(
                 "not_parallel",
                 path,
-                "The negative probe is off the measured path.",
+                format!(
+                    "The negative probe of voltmeter '{}' is off the measured path.",
+                    node.id
+                ),
                 format!(
                     "Move '{}.negative' to the far end of the path or correct 'across'.",
                     node.id
