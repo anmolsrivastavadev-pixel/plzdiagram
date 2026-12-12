@@ -126,7 +126,22 @@ fn parallel_pair_nested_in_a_series_chain_inside_a_parallel_block() {
         "R1, LEDs, R3 top to bottom"
     );
     assert_eq!(d1.min[1], d2.min[1]);
-    assert_eq!(r1.min[1], r2.min[1], "the chain and R2 are side by side");
+    assert_eq!(
+        d1.min[1], r2.min[1],
+        "the shorter rung is centred between the rails"
+    );
+}
+
+#[test]
+fn a_ground_tap_cannot_replace_the_return_rail() {
+    let spec = circuit(
+        "B:battery R:resistor S:resistor G:ground",
+        "B.positive-R.a R.b-S.a S.b-R.a B.negative-G.gnd",
+    );
+    let issue = &layout(&spec).unwrap_err()[0];
+    assert_eq!(issue.code, "unsupported_topology");
+    assert!(issue.message.contains("B.negative"));
+    assert!(issue.hint.contains("return wire"));
 }
 
 #[test]
