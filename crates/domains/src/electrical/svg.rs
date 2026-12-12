@@ -106,8 +106,13 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
             check_xml(value, format!("/spec/nodes/{i}/{field}"))?;
         }
     }
-    if scene.nodes.values().flat_map(|p| [&p.min, &p.max].into_iter().chain(p.ports.values()))
-        .chain(scene.routes.iter().flatten()).flatten().any(|v| v.abs() > 10_000_000.0)
+    if scene
+        .nodes
+        .values()
+        .flat_map(|p| [&p.min, &p.max].into_iter().chain(p.ports.values()))
+        .chain(scene.routes.iter().flatten())
+        .flatten()
+        .any(|v| v.abs() > 10_000_000.0)
     {
         return Err(Issue {
             code: "invalid_geometry",

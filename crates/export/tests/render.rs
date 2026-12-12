@@ -49,3 +49,48 @@ fn render_preserves_input_and_reports_failures() {
     assert_eq!(fs::read_to_string(&svg).unwrap(), original);
     fs::remove_dir_all(dir).unwrap();
 }
+
+
+#[test]
+fn cli_formats_options_and_atomic_failures() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = include_bytes!("../../../examples/electrical/series-loop.json");
+    fs::write(dir.path().join("in.json"),input).unwrap();
+    let run = |args: &[&str]| Command::new(env!("CARGO_BIN_EXE_render")).current_dir(dir.path()).arg("in.json").args(args).output().unwrap();
+    let read = |name: &str| fs::read(dir.path().join(name)).unwrap();
+    for args in [
+        &["out.PNG","--width","400","--height","250","--scale","2","--transparent"][..],
+        &["out.layout.json","--pretty"],
+        &["out.bin","--format","pdf","--margin","12"],
+        &["out.svg","--padding","24","--background","#aabbcc"],
+    ] {
+        let result = run(args);
+        assert!(result.status.success(), "{}",String::from_utf8_lossy(&result.stderr));
+    }
+    let png = resvg::tiny_skia::Pixmap::decode_png(&read("out.PNG")).unwrap();
+    assert_eq!((png.width(),png.height()),(800,500));
+    assert_eq!(png.pixel(0,0).unwrap().alpha(),0);
+    let json = read("out.layout.json");
+    assert!(json.contains(&b'\n'));
+    let scene: plzdiagram_core::ResolvedLayout = serde_json::from_slice(&json).unwrap();
+    scene.check_geometry().unwrap();
+    assert!(read("out.bin").starts_with(b"%PDF-"));
+    let svg = read("out.svg");
+    assert!(String::from_utf8_lossy(&svg).contains("#aabbcc"));
+    fs::hard_link(dir.path().join("in.json"),dir.path().join("alias.png")).unwrap();
+    for args in [
+        &["out.svg","--background","red"][..],
+        &["out.svg","--transparent","--background","#010203"],
+        &["out.svg","--format","png","--scale","1000"],
+        &["out.svg","--format","xyz"], &["out.svg","--scale","NaN"],
+        &["out.svg","--width","0"], &["out.svg","--height"],
+        &["out.svg","--pretty"], &["out.svg","--margin","1"],
+        &["out.layout.json","--padding","20"], &["alias.png"], &["out.unknown"],
+    ] {
+        let result = run(args);
+        assert_eq!(result.status.code(),Some(2),"{args:?}");
+        assert!(!result.stderr.is_empty());
+        assert_eq!(read("in.json"),input);
+        assert_eq!(read("out.svg"),svg);
+    }
+}

@@ -24,32 +24,50 @@ fn invalid(path: &str, message: &str) -> Issue {
 fn check<const N: usize>(spec: &DiagramSpec, scene: &Scene<[f64; N]>) -> Result<(), Issue> {
     let ids: BTreeSet<_> = spec.nodes.iter().map(|node| &node.id).collect();
     if ids.len() != spec.nodes.len() || !ids.into_iter().eq(scene.nodes.keys()) {
-        return Err(invalid("nodes", "Expected one placement per unique spec node."));
+        return Err(invalid(
+            "nodes",
+            "Expected one placement per unique spec node.",
+        ));
     }
     let finite = |p: &[f64; N]| p.iter().all(|v| v.is_finite());
     for (id, node) in &scene.nodes {
-        if !finite(&node.min) || !finite(&node.max)
+        if !finite(&node.min)
+            || !finite(&node.max)
             || (0..N).any(|i| node.min[i] > node.max[i])
             || !node.ports.values().all(finite)
         {
             let key = id.replace('~', "~0").replace('/', "~1");
-            return Err(invalid(&format!("nodes/{key}"), "Expected finite coordinates and min <= max on each axis."));
+            return Err(invalid(
+                &format!("nodes/{key}"),
+                "Expected finite coordinates and min <= max on each axis.",
+            ));
         }
     }
     if scene.routes.len() != spec.edges.len() {
-        return Err(invalid("routes", "Expected one route per edge in spec order."));
+        return Err(invalid(
+            "routes",
+            "Expected one route per edge in spec order.",
+        ));
     }
     for (i, (route, edge)) in scene.routes.iter().zip(&spec.edges).enumerate() {
         if route.len() < 2 || !route.iter().all(finite) {
-            return Err(invalid(&format!("routes/{i}"), "Expected at least two finite points."));
+            return Err(invalid(
+                &format!("routes/{i}"),
+                "Expected at least two finite points.",
+            ));
         }
         for (endpoint, index) in [(&edge.from, 0), (&edge.to, route.len() - 1)] {
             let matches = match endpoint.split_once('.') {
                 None => scene.nodes.contains_key(endpoint),
-                Some((id, port)) => scene.nodes.get(id).and_then(|p| p.ports.get(port)) == Some(&route[index]),
+                Some((id, port)) => {
+                    scene.nodes.get(id).and_then(|p| p.ports.get(port)) == Some(&route[index])
+                }
             };
             if !matches {
-                return Err(invalid(&format!("routes/{i}/{index}"), &format!("Route does not connect to '{endpoint}'.")));
+                return Err(invalid(
+                    &format!("routes/{i}/{index}"),
+                    &format!("Route does not connect to '{endpoint}'."),
+                ));
             }
         }
     }

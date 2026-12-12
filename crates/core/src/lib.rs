@@ -42,7 +42,9 @@ impl std::str::FromStr for ExportFormat {
             "png" => Ok(Self::Png),
             "json" | "layout.json" => Ok(Self::LayoutJson),
             "pdf" => Ok(Self::Pdf),
-            _ => Err(format!("unsupported format '{name}', use svg, png, json or pdf")),
+            _ => Err(format!(
+                "unsupported format '{name}', use svg, png, json or pdf"
+            )),
         }
     }
 }

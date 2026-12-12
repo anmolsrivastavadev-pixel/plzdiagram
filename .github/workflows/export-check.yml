@@ -18,10 +18,27 @@ jobs:
         run: |
           cargo metadata --format-version 1 > /dev/null
           cargo fmt --all
-          echo BEGINLOCK
-          cat Cargo.lock
-          echo ENDLOCK
+          git diff --exit-code -- Cargo.lock
           git diff --no-color -- '*.rs'
       - run: cargo test --locked
       - if: always()
         run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Inspect series loop exports
+        if: always()
+        run: |
+          for ext in svg png pdf layout.json; do
+            cargo run --locked --bin render -- examples/electrical/series-loop.json "sample.$ext"
+            file "sample.$ext"
+            sha256sum "sample.$ext"
+            echo "BEGIN-$ext"
+            base64 "sample.$ext"
+            echo "END-$ext"
+          done
+          cmp sample.svg examples/electrical/series-loop.svg
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          pdfinfo sample.pdf
+          pdftoppm -png -singlefile -r 96 sample.pdf proof
+          echo BEGIN-proof
+          base64 proof.png
+          echo END-proof

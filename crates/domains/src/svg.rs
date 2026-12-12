@@ -49,7 +49,10 @@ impl Canvas {
             }
         }
         if !self.scale.is_finite() || self.scale <= 0.0 {
-            return Err(invalid("scale", "Supply a finite number greater than zero."));
+            return Err(invalid(
+                "scale",
+                "Supply a finite number greater than zero.",
+            ));
         }
         for (key, value) in [("padding", self.padding), ("margin", margin)] {
             if !value.is_finite() || value < 0.0 {
@@ -68,10 +71,16 @@ impl Canvas {
         };
         let [px, py] = [px, py].map(|v| (v * self.scale).round());
         let [width, height] = [px, py].map(|v| v + margin * 2.0);
-        if px < 1.0 || py < 1.0 || !width.is_finite() || !height.is_finite()
+        if px < 1.0
+            || py < 1.0
+            || !width.is_finite()
+            || !height.is_finite()
             || width.max(height) > 10_000_000.0
         {
-            return Err(invalid("dimensions", "Choose width, height and scale yielding 1 to 10000000 pixels per side."));
+            return Err(invalid(
+                "dimensions",
+                "Choose width, height and scale yielding 1 to 10000000 pixels per side.",
+            ));
         }
         // Expand the viewBox for letterboxing so a solid background fills the whole page.
         let units = (w / px).max(h / py);
@@ -87,7 +96,9 @@ impl Canvas {
                     let [r, g, b] = rgb;
                     format!("#{r:02x}{g:02x}{b:02x}")
                 };
-                format!("<rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"{fill}\"/>\n")
+                format!(
+                    "<rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"{fill}\"/>\n"
+                )
             }
         };
         Ok(format!(
