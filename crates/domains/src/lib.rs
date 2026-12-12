@@ -1,4 +1,6 @@
-//! Built-in validation is available independently of layout engines.
+//! Built-in domain catalogs and engines.
+
+use plzdiagram_core::{DiagramSpec, Issue, validate_with_catalog};
 
 pub mod electrical;
 pub mod flowchart;
@@ -11,10 +13,11 @@ pub struct Builtin {
 
 pub const BUILTINS: [Builtin; 3] = [flowchart::DOMAIN, electrical::DOMAIN, math::DOMAIN];
 
-/// Run common validation first so every front end reports the same issues.
-pub fn validate(spec: &plzdiagram_core::DiagramSpec) -> Vec<plzdiagram_core::Issue> {
-    let mut issues = plzdiagram_core::validate(spec);
-    if spec.domain == electrical::DOMAIN.id {
+/// Check a specification against its built-in port definitions, if available.
+pub fn validate(spec: &DiagramSpec) -> Vec<Issue> {
+    let catalog = (spec.domain == electrical::DOMAIN.id).then(|| electrical::CATALOG.as_slice());
+    let mut issues = validate_with_catalog(spec, catalog);
+    if catalog.is_some() {
         electrical::validate(spec, &mut issues);
     }
     issues

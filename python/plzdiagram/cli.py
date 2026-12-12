@@ -10,7 +10,9 @@ from . import validate
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="plzdiagram")
     commands = parser.add_subparsers(dest="command", required=True)
-    check = commands.add_parser("validate", help="check references and domain rules")
+    check = commands.add_parser(
+        "validate", help="check node IDs, edge references and port names"
+    )
     check.add_argument("spec", type=Path)
     args = parser.parse_args(argv)
 

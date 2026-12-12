@@ -9,10 +9,8 @@ after changing a field. Both schemas use JSON Schema Draft 2020-12.
 - [Input](spec.schema.json) describes nodes and edges. Omitted versions
   default to `0.1-draft` for the existing example. Edge endpoints use a node
   ID with an optional dot and port name in the general case.
-- [Electrical input](electrical.md) requires an explicit pin at each endpoint.
-  The input schema selects `$defs.ElectricalSpec` for this domain. See the
-  [generated reference](electrical-components.md) for pins and properties.
-  Rust validates cross-references and measurement topology.
+- [Electrical input](electrical.md) selects `$defs.ElectricalSpec` in the input
+  schema. The shared Rust validator checks actual port names.
 - [Resolved layout](layout.schema.json) requires a version, the source spec,
   and one scene. Its embedded spec uses only the shared envelope. Check the
   source separately against the input schema and validator. The layout is a

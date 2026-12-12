@@ -17,7 +17,7 @@
     <a href="#overview">Overview</a> &middot;
     <a href="#architecture">Architecture</a> &middot;
     <a href="#development">Development</a> &middot;
-    <a href="#domains">Domains</a> &middot;
+    <a href="#planned-domains">Domains</a> &middot;
     <a href="#license">License</a>
   </p>
 </div>
@@ -32,9 +32,8 @@ a desktop viewer or another application can draw. The agent handles prompts
 and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
-duplicate node IDs and missing node references. For electrical circuits they
-also check component properties, pin names and meter wiring. The desktop
-project builds a minimal window. Layout, drawing, inspection, and SVG and PNG
+duplicate node IDs, missing node references and electrical pins and properties. The desktop project builds
+a minimal window. Layout, additional domain rules, drawing, inspection, and SVG and PNG
 export are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
@@ -43,7 +42,7 @@ are hand-written interface examples.
 | Location | Responsibility |
 | --- | --- |
 | [Rust core](crates/core/src) | Input and layout types, common validation, domain and export interfaces |
-| [Built-in domains](crates/domains/src) | Electrical catalog, validation and schema generation, plus reserved domains |
+| [Built-in domains](crates/domains/src) | Electrical catalog, validation and schema generation |
 | [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plzdiagram` command in one wheel |
 | [Desktop app](apps/desktop) | Tauri 2 shell, TypeScript viewer interfaces and Vite build |
 | [Schemas](schemas) | Generated JSON Schema contracts for agents and external consumers |
@@ -83,15 +82,22 @@ issues = validate(Path("examples/hello.json").read_text(encoding="utf-8"))
 ```
 
 The CLI writes a JSON list of issues to standard output. Each issue has a
-code, a JSON Pointer path, and a message. Exit code 0 means no issues, 1
+code, a JSON Pointer path, a message, and a repair hint. Exit code 0 means no issues, 1
 means validation found problems, and 2 means the input could not be read or
-parsed. Electrical wires require named pins. Other domains still allow
-optional, unchecked port suffixes.
+parsed.
+
+An edge endpoint can name a whole node or one of its ports. In the
+`electrical` domain, `battery` has `positive` and `negative`, `resistor`
+has `a` and `b`, and `led` has `anode` and `cathode`. Pin names are
+case-sensitive. For example, if a wire names `light.positive` on an LED,
+the checker points to that wire's `from` or `to` field and lists
+`light.anode` and `light.cathode` as replacements. Use the `custom` placeholder for a whole-node connection without pins. Domains without a catalog still
+accept nonempty port names.
 
 **Migration** — `validate(json_text)` replaces the prototype `Diagram` and
-Pydantic model imports. Unknown fields outside `props` are rejected. Electrical
-nodes also restrict `props` by type. The old catalog loader, unimplemented
-`render` command, optional engines, and MCP placeholder have been removed.
+Pydantic model imports. Unknown fields outside `props` are rejected. The old
+catalog loader, unimplemented `render` command, optional engines, and MCP
+placeholder have been removed.
 
 ### Desktop
 
@@ -129,23 +135,14 @@ drift, builds a desktop executable and tests the same installed wheel on
 all five Python versions per target. The targets are Windows x64, Linux
 x64, Apple Silicon and Intel macOS.
 
-## Domains
+## Planned domains
 
-Start with the [electrical input guide](schemas/electrical.md) and
-[component and pin reference](schemas/electrical-components.md).
-The [meter example](examples/electrical/meters.json) puts an ammeter in series
-and a voltmeter across two resistors. Its `props.across` list tells the
-validator which path the two voltage probes should span.
-
-```sh
-uv run plzdiagram validate examples/electrical/meters.json
-```
-
-The other domains wait until circuits work end to end.
+See the [electrical input guide](schemas/electrical.md) and [meter example](examples/electrical/meters.json). The other domains wait until circuits work
+end to end.
 
 | Domain | Intended scope |
 | --- | --- |
-| Electrical | Typed components, named pins and meter checks today, orthogonal routing planned |
+| Electrical | Typed components, labeled pins and orthogonal wires |
 | Flowchart | Directed processes, decisions, labeled transitions and hierarchical layout |
 | Math | Graphs, geometric constructions and coordinate planes |
 

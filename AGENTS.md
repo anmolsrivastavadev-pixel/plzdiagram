@@ -12,26 +12,22 @@ layout that a viewer or another app can draw.
 
 The validator is the heart of it. Every problem it reports should say **what** is wrong,
 **where** (a JSON Pointer such as `/edges/0/to`), and **how to fix it**, so an agent can
-read the errors and correct its own spec in a loop. Today issues have a `code`, a `path`
-and a `message`, but no fix hint yet (for example, `unknown_node` does not list the
-valid node IDs). New errors should include one.
+read the errors and correct its own spec in a loop. Each issue has a `code`, a `path`, a `message`, and a repair `hint`.
 
 ## Status: what is built vs planned
 
 Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
-  and unknown edge endpoints (`unknown_node`).
-- Rust domains: electrical input catalog, pin, property and meter checks.
-  Use `plzdiagram_domains::validate` for common and domain validation.
-  See `schemas/electrical.md` for the format.
+  and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
+  (`unknown_port`). The electrical catalog defines pins and typed properties for the first 11 parts.
 - Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]` and the
   `plzdiagram validate spec.json` command (prints a JSON list; exit 0 ok, 1 issues,
   2 unreadable or malformed input).
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that opens a minimal window.
 
-Planned, not built: layout, drawing in the viewer, SVG and PNG export.
-`flowchart` and `math` are reserved. No domain has a layout engine yet.
+Planned, not built: layout, domain rules, drawing in the viewer, SVG and PNG export.
+`crates/domains` reserves `flowchart`, `electrical` and `math`, all with no engine.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader, `render` command and MCP placeholder were
 removed when the core moved to Rust.
@@ -57,13 +53,13 @@ removed when the core moved to Rust.
 ```
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
                    Exporter traits
-crates/domains/    Rust: electrical catalog and rules, bin/schemas.rs (writes schemas/)
+crates/domains/    Rust: built-in catalogs and validation, bin/schemas.rs (writes schemas/)
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
 python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
-schemas/           generated schemas, electrical input guide and component reference
-examples/          hello.json, electrical/*.json
+schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
+examples/          hello.json, electrical/meters.json
 tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```
 
