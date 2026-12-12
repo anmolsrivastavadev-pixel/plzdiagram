@@ -13,17 +13,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ("spec", schema_for!(DiagramSpec)),
         ("layout", schema_for!(ResolvedLayout)),
     ] {
-        // "double" is an OpenAPI hint that strict JSON Schema validators reject.
-        RecursiveTransform(|part: &mut Schema| {
-            if part.get("format").and_then(|v| v.as_str()) == Some("double") {
-                part.remove("format");
-            }
-        })
-        .transform(&mut schema);
+        RecursiveTransform(remove_openapi_double_for_strict_validators).transform(&mut schema);
         fs::write(
             out.join(format!("{name}.schema.json")),
             format!("{}\n", serde_json::to_string_pretty(&schema)?),
         )?;
     }
     Ok(())
+}
+
+fn remove_openapi_double_for_strict_validators(part: &mut Schema) {
+    if part.get("format").and_then(|v| v.as_str()) == Some("double") {
+        part.remove("format");
+    }
 }
