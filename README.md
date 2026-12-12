@@ -47,7 +47,7 @@ Large language models are strong at reasoning over structured text, yet unreliab
 
 ## Supported Domains
 
-`plzdiagram` is built from add-on packs, one per diagram type. Each pack comes with ready-made parts, its own checks, and its own layout rules.
+`plzdiagram` is designed to use add-on packs, one per diagram type. Each pack can provide ready-made parts, its own checks, and its own layout rules.
 
 | Domain | Scope |
 | --- | --- |
