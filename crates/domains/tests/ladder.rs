@@ -45,6 +45,7 @@ fn check(spec: &DiagramSpec) -> Scene<[f64; 2]> {
     };
     assert_eq!(scene.routes.len(), spec.edges.len());
     for (edge, route) in spec.edges.iter().zip(&scene.routes) {
+        assert!(route.len() >= 2, "wire needs two points");
         assert_eq!(route.first(), Some(&pin(&edge.from)));
         assert_eq!(route.last(), Some(&pin(&edge.to)));
         for segment in route.windows(2) {
@@ -156,4 +157,29 @@ fn a_bridge_or_shorted_battery_is_rejected() {
                 .contains("Only series-parallel circuits are supported")
         );
     }
+}
+
+#[test]
+fn long_labels_leave_room_before_the_next_rung() {
+    let mut spec: DiagramSpec =
+        serde_json::from_str(include_str!("../../../examples/electrical/parallel.json")).unwrap();
+    spec.nodes[2].label = Some("Red indicator LED".into());
+    let scene = check(&spec);
+    let first = &scene.nodes["D1"];
+    let next = &scene.nodes["D2"];
+    assert!(first.max[0] + 4.0 + 170.0 < next.min[0]);
+    assert_eq!(next.ports["anode"][0] % 20.0, 0.0);
+}
+
+#[test]
+fn nested_rungs_reserve_space_for_ids_and_battery_labels() {
+    let mut spec = circuit(
+        "B:battery R:resistor long_resistor_name:resistor X:resistor Y:resistor",
+        "B.positive-R.a B.positive-Y.a R.b-X.a R.b-long_resistor_name.a X.b-B.negative long_resistor_name.b-B.negative Y.b-B.negative",
+    );
+    spec.nodes[0].label = Some("Power supply 9V".into());
+    let scene = check(&spec);
+    assert!(scene.nodes["B"].max[0] + 154.0 < scene.nodes["R"].min[0]);
+    assert!(scene.nodes["long_resistor_name"].max[0] + 184.0 < scene.nodes["X"].min[0]);
+    assert!(scene.nodes["X"].max[0] < scene.nodes["Y"].min[0]);
 }

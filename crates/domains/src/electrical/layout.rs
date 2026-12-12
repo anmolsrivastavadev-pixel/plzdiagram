@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use plzdiagram_core::{DiagramSpec, Geometry, Issue, Placement, ResolvedLayout, Scene, Version};
 
-use super::CATALOG;
+use super::{CATALOG, LABEL_GAP, label_width};
 
 const GRID: f64 = 20.0;
 /// A part is 40 x 20 (20 x 40 when upright): half its long and short sides.
@@ -15,8 +15,6 @@ const HALF_SHORT: f64 = GRID / 2.0;
 /// Room for one part and the wire after it along a side of the loop.
 const SLOT: f64 = 4.0 * GRID;
 const SOURCE: &str = "battery";
-/// From one rung's right edge to the next rung's centre line (single parts sit a SLOT apart).
-const RUNG_GAP: f64 = 3.5 * GRID;
 const HINT: &str = "Only series-parallel circuits are supported for now: one battery, two-pin \
                     parts with every pin wired, joined in series or in parallel between the \
                     battery's pins.";
@@ -101,16 +99,20 @@ impl Tree {
         }
     }
 
-    /// How far the upright drawing reaches right of its centre line.
-    fn reach(&self) -> f64 {
+    fn rung_width(&self, spec: &DiagramSpec) -> f64 {
         match self {
-            Tree::Part(..) => HALF_SHORT,
-            Tree::Series(items) => items.iter().map(Tree::reach).fold(0.0, f64::max),
-            Tree::Parallel(items) => {
-                items.iter().map(|t| t.reach() + RUNG_GAP).sum::<f64>() - RUNG_GAP
-            }
+            &Tree::Part(i, _) => column_width(spec, i),
+            Tree::Series(items) => items.iter().map(|t| t.rung_width(spec)).fold(0.0, f64::max),
+            Tree::Parallel(items) => items.iter().map(|t| t.rung_width(spec)).sum(),
         }
     }
+}
+
+fn column_width(spec: &DiagramSpec, index: usize) -> f64 {
+    let node = &spec.nodes[index];
+    let width = label_width(node.label.as_deref().unwrap_or(&node.id));
+    let required = 2.0 * (HALF_SHORT + LABEL_GAP) + width;
+    SLOT.max((required / GRID).ceil() * GRID)
 }
 
 /// Lay out a series-parallel circuit around one battery.
@@ -515,17 +517,21 @@ impl Sheet<'_> {
         };
         // Each pin's position and the point where it meets its net's rail.
         let mut pins = BTreeMap::new();
-        for (k, item) in items[..first].iter().enumerate() {
+        let battery = self.circuit.battery;
+        let mut x = column_width(self.spec, battery);
+        for item in &items[..first] {
             let &Tree::Part(node, entry) = item else {
                 unreachable!("series blocks are flattened")
             };
-            let ends = self.put((node, entry), TRAVEL[1], [SLOT * (k + 1) as f64, 0.0]);
+            let extra = ((column_width(self.spec, node) - SLOT) / (2.0 * GRID)).ceil() * GRID;
+            x += extra;
+            let ends = self.put((node, entry), TRAVEL[1], [x, 0.0]);
+            x += SLOT + extra;
             pins.insert((node, entry), (ends[0], ends[0]));
             pins.insert((node, 1 - entry), (ends[1], ends[1]));
         }
         let height = rest.height();
-        self.upright(&mut pins, &rest, SLOT * (first + 1) as f64, [0.0, height]);
-        let battery = self.circuit.battery;
+        self.upright(&mut pins, &rest, x, [0.0, height]);
         let [low, high] = self.put((battery, 1), TRAVEL[0], [0.0, snap(height / 2.0)]);
         pins.insert((battery, 1), (low, [0.0, height]));
         pins.insert((battery, 0), (high, [0.0, 0.0]));
@@ -580,7 +586,7 @@ impl Sheet<'_> {
                 let mut axis = x;
                 for item in items {
                     self.upright(pins, item, axis, [top, bottom]);
-                    axis += item.reach() + RUNG_GAP;
+                    axis += item.rung_width(self.spec);
                 }
             }
         }

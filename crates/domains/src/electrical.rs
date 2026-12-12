@@ -25,3 +25,10 @@ pub static CATALOG: LazyLock<Vec<Component>> = LazyLock::new(|| {
     })
     .collect()
 });
+
+const LABEL_FONT: f64 = 10.0;
+const LABEL_GAP: f64 = 4.0;
+
+fn label_width(text: &str) -> f64 {
+    text.chars().count() as f64 * LABEL_FONT
+}
