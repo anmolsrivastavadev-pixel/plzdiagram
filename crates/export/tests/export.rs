@@ -226,9 +226,9 @@ fn parallel_circuit_exports_share_the_resolved_ladder() {
     let options = ExportOptions::default();
     let bytes = options.export(&diagram, Png).unwrap();
     let image = Pixmap::decode_png(&bytes).unwrap();
-    assert_eq!((image.width(), image.height()), (1272, 432));
+    assert_eq!((image.width(), image.height()), (1252, 440));
     let pdf = options.export(&diagram, Pdf).unwrap();
-    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 954 324]"));
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 939 330]"));
     let json = options.export(&diagram, LayoutJson).unwrap();
     assert_eq!(json, serde_json::to_vec(&diagram).unwrap());
     let svg = options.export(&diagram, Svg).unwrap();
@@ -237,4 +237,44 @@ fn parallel_circuit_exports_share_the_resolved_ladder() {
         String::from_utf8(svg).unwrap(),
         expected.replace("\r\n", "\n")
     );
+}
+
+#[test]
+fn dark_canvas_uses_light_symbols_labels_meters_and_junctions() {
+    let spec =
+        serde_json::from_str(include_str!("../../../examples/electrical/meters.json")).unwrap();
+    let diagram = layout(&spec).unwrap();
+    let options = ExportOptions {
+        canvas: Canvas::dark(),
+        ..Default::default()
+    };
+    let svg = String::from_utf8(options.export(&diagram, Svg).unwrap()).unwrap();
+    assert!(svg.contains("#111827"));
+    assert!(svg.contains(r#"stroke="white""#));
+    assert!(svg.contains(r#"r="2.5" fill="white""#));
+    assert!(!svg.contains("black"));
+    let png = Pixmap::decode_png(&options.export(&diagram, Png).unwrap()).unwrap();
+    assert!(png.pixels().iter().any(|p| p.red() == 255));
+    assert_eq!(png.pixel(0, 0).unwrap().red(), 17);
+    assert!(options.export(&diagram, Pdf).unwrap().starts_with(b"%PDF"));
+}
+
+#[test]
+fn auto_fit_adds_the_same_margin_on_all_sides() {
+    let mut scene = example();
+    scene.spec.nodes[2].label = Some("Long indicator name".into());
+    let dimensions = |padding| {
+        let canvas = Canvas {
+            padding,
+            ..Default::default()
+        };
+        let options = ExportOptions {
+            canvas,
+            ..Default::default()
+        };
+        let image = Pixmap::decode_png(&options.export(&scene, Png).unwrap()).unwrap();
+        (image.width(), image.height())
+    };
+    let (w, h) = dimensions(10.);
+    assert_eq!(dimensions(20.), (w + 60, h + 60));
 }
