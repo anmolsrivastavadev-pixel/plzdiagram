@@ -5,15 +5,13 @@ use std::fmt::Write;
 
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
-use super::CATALOG;
+use super::{CATALOG, LABEL_FONT as FONT, LABEL_GAP as GAP, label_width};
 
 type Point = [f64; 2];
 
 const MARGIN: f64 = 20.0;
 /// Screen pixels per drawing unit for the width and height attributes.
 const SCALE: f64 = 3.0;
-const FONT: f64 = 10.0;
-const GAP: f64 = 4.0;
 const STROKE: &str = r#"fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round""#;
 
 /// Exports electrical layouts. Only SVG is supported for now.
@@ -159,7 +157,8 @@ fn draw(layout: &ResolvedLayout) -> Result<String, Issue> {
 /// Text above horizontal parts and right of upright ones. Its estimated size grows the view.
 fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds) -> String {
     let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
-    let width = text.chars().count() as f64 * FONT * 0.6;
+    let full = label_width(text);
+    let width = (full * 0.6).max(full - MARGIN);
     let (anchor, [x, y], left) = if x1 - x0 >= y1 - y0 {
         let at = [(x0 + x1) / 2.0, y0 - GAP - FONT / 2.0];
         ("middle", at, at[0] - width / 2.0)

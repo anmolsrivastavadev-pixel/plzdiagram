@@ -33,11 +33,11 @@ and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references and electrical pin names. The desktop project builds
-a minimal window. The Rust core can lay out a single electrical series loop
-and export it as SVG (`cargo run --bin render -- spec.json out.svg`); neither is
-in the Python CLI or the desktop app yet. Circuits with parallel branches are
-recognised but rejected until the ladder drawing lands. Other layouts, domain rules, drawing
-in the viewer, inspection, and PNG export are planned. The geometry files in [tests/contracts](tests/contracts)
+a minimal window. The Rust core can lay out electrical series-parallel circuits,
+with parallel branches drawn as ladder rungs, and export them as SVG
+(`cargo run --bin render -- spec.json out.svg`); neither is in the Python CLI or the
+desktop app yet. Bridge circuits are rejected for now. Other layouts, domain rules,
+drawing in the viewer, inspection, and PNG export are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
 ## Architecture

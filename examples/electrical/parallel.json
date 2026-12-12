@@ -1,0 +1,17 @@
+{
+  "domain": "electrical",
+  "title": "Two LEDs in parallel behind one resistor",
+  "nodes": [
+    {"id": "B1", "type": "battery",  "label": "9 V",   "props": {"voltage": "9V"}},
+    {"id": "R1", "type": "resistor", "label": "220 Ω", "props": {"resistance": "220Ω"}},
+    {"id": "D1", "type": "led",      "label": "Red",   "props": {"color": "red"}},
+    {"id": "D2", "type": "led",      "label": "Green", "props": {"color": "green"}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "R1.a"},
+    {"from": "R1.b", "to": "D1.anode"},
+    {"from": "R1.b", "to": "D2.anode"},
+    {"from": "D1.cathode", "to": "B1.negative"},
+    {"from": "D2.cathode", "to": "B1.negative"}
+  ]
+}
