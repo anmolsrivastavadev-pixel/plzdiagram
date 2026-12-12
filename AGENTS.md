@@ -43,6 +43,11 @@ removed when the core moved to Rust.
 - The first domain is electrical circuits (decided 2026-12-12). Its catalog, rules
   and layout go in `crates/domains` (`electrical`). Keep core code domain-neutral,
   and leave `flowchart` and `math` empty until circuits work end to end.
+- Circuit layout is our own Rust code, not an outside layout library (decided
+  2026-12-12). It places parts the way a physics textbook does: the source on the
+  left, the main loop around it, parallel branches as rungs of a ladder, all on a
+  grid, with straight right-angle wires. ELK (via elkjs) is only a fallback if this
+  fails. The SVG exporter is Rust too.
 
 ## Repo layout
 
