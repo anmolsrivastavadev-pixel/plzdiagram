@@ -1,0 +1,24 @@
+{
+  "domain": "electrical",
+  "title": "A resistor in parallel with a pair of LEDs and their series resistors",
+  "nodes": [
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 9}},
+    {"id": "S1", "type": "switch", "props": {"state": "closed"}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 470}},
+    {"id": "D1", "type": "led", "label": "Red"},
+    {"id": "R2", "type": "resistor", "props": {"resistance_ohm": 390}},
+    {"id": "D2", "type": "led", "label": "Green"},
+    {"id": "R3", "type": "resistor", "props": {"resistance_ohm": 1000}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "S1.a"},
+    {"from": "S1.b", "to": "R1.a"},
+    {"from": "R1.b", "to": "D1.anode"},
+    {"from": "D1.cathode", "to": "B1.negative"},
+    {"from": "S1.b", "to": "R2.a"},
+    {"from": "R2.b", "to": "D2.anode"},
+    {"from": "D2.cathode", "to": "B1.negative"},
+    {"from": "B1.positive", "to": "R3.a"},
+    {"from": "R3.b", "to": "B1.negative"}
+  ]
+}
