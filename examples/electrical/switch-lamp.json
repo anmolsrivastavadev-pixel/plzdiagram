@@ -1,0 +1,14 @@
+{
+  "domain": "electrical",
+  "title": "A closed switch and lamp in series",
+  "nodes": [
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
+    {"id": "S1", "type": "switch", "props": {"state": "closed"}},
+    {"id": "L1", "type": "lamp", "props": {"power_w": 3, "voltage_v": 6}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "S1.a"},
+    {"from": "S1.b", "to": "L1.a"},
+    {"from": "L1.b", "to": "B1.negative"}
+  ]
+}
