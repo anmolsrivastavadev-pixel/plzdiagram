@@ -189,3 +189,63 @@ fn long_series_loop_keeps_all_parts_and_routes() {
     assert_eq!(scene.routes.len(), 1001);
     assert!(scene.routes.iter().all(|r| r.len() >= 2));
 }
+
+#[test]
+fn topology_hints_identify_the_edit() {
+    for (parts, wires, path, part, edit) in [
+        ("R1:resistor", "", "/nodes", "R1", "positive and negative"),
+        ("B:battery X:custom", "", "/nodes/1/type", "X", "X.a"),
+        (
+            "B:battery B2:battery",
+            "",
+            "/nodes/1/type",
+            "B2",
+            "Keep 'B'",
+        ),
+        (
+            "B:battery R:resistor",
+            "B.positive-R.a R.b-B.negative R.a-B.positive",
+            "/edges/2",
+            "R.a",
+            "Delete /edges/2",
+        ),
+        (
+            "B:battery R:resistor",
+            "B.positive-R.a R.b-B.negative R.a-R.a",
+            "/edges/2/to",
+            "R.a",
+            "Remove /edges/2",
+        ),
+        (
+            "B:battery R:resistor",
+            "B.positive-R.a R.b-B.negative R.a-R.b",
+            "/nodes/1",
+            "R",
+            "R.b",
+        ),
+        (
+            "B:battery G:ground R:resistor",
+            "B.positive-R.a R.b-B.negative G.gnd-B.positive",
+            "/nodes/1",
+            "G",
+            "B.negative",
+        ),
+        (
+            "B:battery R:resistor",
+            "B.positive-R.a",
+            "/nodes/1",
+            "R.b",
+            "R.b",
+        ),
+    ] {
+        let issues = layout(&circuit(parts, wires)).unwrap_err();
+        let issue = issues
+            .iter()
+            .find(|i| i.path == path && i.code == "unsupported_topology")
+            .unwrap_or_else(|| panic!("{issues:?}"));
+        assert!(
+            issue.message.contains(part) && issue.hint.contains(edit),
+            "{issue:?}"
+        );
+    }
+}
