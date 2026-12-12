@@ -91,12 +91,12 @@ fn unknown_types_get_a_plain_box_and_labels_are_escaped() {
 }
 
 #[test]
-fn png_is_not_supported_yet() {
+fn svg_only_adapter_rejects_other_formats() {
     let issue = SvgExporter
         .export(&example(), ExportFormat::Png)
         .unwrap_err();
     assert_eq!(issue.code, "unsupported_format");
-    assert!(issue.hint.contains("Svg"));
+    assert!(issue.hint.contains("ExportOptions"));
 }
 
 #[test]
