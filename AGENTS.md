@@ -29,6 +29,7 @@ Built:
 
 Planned, not built: layout, domain rules, drawing in the viewer, SVG and PNG export.
 `crates/domains` reserves `flowchart`, `electrical` and `math`, all with no engine.
+Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader, `render` command and MCP placeholder were
 removed when the core moved to Rust.
 
@@ -39,8 +40,9 @@ removed when the core moved to Rust.
   front ends over it with no logic of their own.
 - The Rust models define the format. After changing a field, regenerate the schemas
   and TypeScript types and commit them together (CI fails on drift).
-- Don't build out a domain (catalog, rules, layout) until the team agrees which
-  comes first. Keep core code domain-neutral.
+- The first domain is electrical circuits (decided 2026-12-12). Its catalog, rules
+  and layout go in `crates/domains` (`electrical`). Keep core code domain-neutral,
+  and leave `flowchart` and `math` empty until circuits work end to end.
 
 ## Repo layout
 
