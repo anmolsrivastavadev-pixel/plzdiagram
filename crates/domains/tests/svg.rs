@@ -81,10 +81,10 @@ fn one_wire_per_edge_and_one_group_per_node_ending_on_pins() {
 #[test]
 fn unknown_types_get_a_plain_box_and_labels_are_escaped() {
     let mut layout = example();
-    layout.spec.nodes[1].kind = "capacitor".into();
+    layout.spec.nodes[1].kind = "unknown".into();
     layout.spec.nodes[1].label = Some("<C1 & co>".into());
     let svg = svg(&layout);
-    let group = &svg[svg.find(r#"data-type="capacitor""#).unwrap()..];
+    let group = &svg[svg.find(r#"data-type="unknown""#).unwrap()..];
     let group = &group[..group.find("</g>").unwrap()];
     assert!(group.contains("<rect "));
     assert!(group.contains("&lt;C1 &amp; co&gt;"));
