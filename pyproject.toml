@@ -11,6 +11,7 @@ license = "MIT"
 requires-python = ">=3.11"
 
 [project.scripts]
+plz = "plzdiagram.cli:main"
 plzdiagram = "plzdiagram.cli:main"
 
 [tool.maturin]

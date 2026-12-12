@@ -8,8 +8,8 @@ use std::{
     process::ExitCode,
 };
 
-use plzdiagram_core::{DiagramSpec, ExportFormat, Exporter, Issue};
-use plzdiagram_domains::electrical::{DOMAIN, layout::layout, svg::SvgExporter};
+use plzdiagram_core::{DiagramSpec, Issue};
+use plzdiagram_domains::render_svg;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -27,32 +27,7 @@ fn main() -> ExitCode {
             Ok(Err(error)) => return fail(&format!("{input} is not a valid spec: {error}")),
             Err(error) => return fail(&format!("cannot read {input}: {error}")),
         };
-    if spec.domain != DOMAIN.id {
-        return issues(&[Issue {
-            code: "unsupported_domain",
-            path: "/domain".into(),
-            message: format!(
-                "render draws '{}' diagrams only, not '{}'.",
-                DOMAIN.id, spec.domain
-            ),
-            hint: format!(
-                "Set /domain to '{}' or use a domain that has a renderer.",
-                DOMAIN.id
-            ),
-        }]);
-    }
-    let svg = match layout(&spec) {
-        Ok(resolved) => SvgExporter
-            .export(&resolved, ExportFormat::Svg)
-            .map_err(|mut issue| {
-                if let Some(path) = issue.path.strip_prefix("/spec/") {
-                    issue.path = format!("/{path}");
-                }
-                vec![issue]
-            }),
-        Err(found) => Err(found),
-    };
-    match svg.map(|svg| write_svg(&source, output, &svg)) {
+    match render_svg(&spec).map(|svg| write_svg(&source, output, &svg)) {
         Ok(Ok(())) => ExitCode::SUCCESS,
         Ok(Err(error)) => fail(&format!("cannot write {output}: {error}")),
         Err(found) => issues(&found),
