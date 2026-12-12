@@ -1,3 +1,5 @@
+use plzdiagram_core::{DiagramSpec, Issue, validate_with_catalog};
+
 pub mod electrical;
 pub mod flowchart;
 pub mod math;
@@ -8,6 +10,12 @@ pub struct Builtin {
 }
 
 pub const BUILTINS: [Builtin; 3] = [flowchart::DOMAIN, electrical::DOMAIN, math::DOMAIN];
+
+/// Check a specification against its built-in port definitions, if available.
+pub fn validate(spec: &DiagramSpec) -> Vec<Issue> {
+    let catalog = (spec.domain == electrical::DOMAIN.id).then(|| electrical::CATALOG.as_slice());
+    validate_with_catalog(spec, catalog)
+}
 
 #[cfg(test)]
 mod tests {

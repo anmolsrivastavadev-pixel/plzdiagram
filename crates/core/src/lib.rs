@@ -2,7 +2,7 @@ mod model;
 mod validate;
 
 pub use model::*;
-pub use validate::{Issue, validate};
+pub use validate::{Issue, validate, validate_with_catalog};
 
 pub trait Domain: Send + Sync {
     fn catalog(&self) -> &[Component];

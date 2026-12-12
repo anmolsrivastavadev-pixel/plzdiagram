@@ -32,7 +32,7 @@ a desktop viewer or another application can draw. The agent handles prompts
 and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
-duplicate node IDs and missing node references. The desktop project builds
+duplicate node IDs, missing node references and electrical pin names. The desktop project builds
 a minimal window. Layout, domain rules, drawing, inspection, and SVG and PNG
 export are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
@@ -82,9 +82,18 @@ issues = validate(Path("examples/hello.json").read_text(encoding="utf-8"))
 ```
 
 The CLI writes a JSON list of issues to standard output. Each issue has a
-code, a JSON Pointer path, and a message. Exit code 0 means no issues, 1
+code, a JSON Pointer path, a message, and a repair hint. Exit code 0 means no issues, 1
 means validation found problems, and 2 means the input could not be read or
-parsed. A port suffix such as `.out` is allowed, but port names are unchecked.
+parsed.
+
+An edge endpoint can name a whole node or one of its ports. In the
+`electrical` domain, `battery` has `positive` and `negative`, `resistor`
+has `a` and `b`, and `led` has `anode` and `cathode`. Pin names are
+case-sensitive. For example, if a wire names `light.positive` on an LED,
+the checker points to that wire's `from` or `to` field and lists
+`light.anode` and `light.cathode` as replacements. Electrical types without
+defined pins can be referenced by node ID. Domains without a catalog still
+accept nonempty port names.
 
 **Migration** — `validate(json_text)` replaces the prototype `Diagram` and
 Pydantic model imports. Unknown fields outside `props` are rejected. The old
