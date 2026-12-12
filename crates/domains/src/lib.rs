@@ -12,6 +12,36 @@ pub struct Builtin {
 
 pub const BUILTINS: [Builtin; 3] = [flowchart::DOMAIN, electrical::DOMAIN, math::DOMAIN];
 
+/// Render a spec using the built-in layout and report paths relative to the input.
+pub fn render_svg(spec: &DiagramSpec) -> Result<Vec<u8>, Vec<Issue>> {
+    use electrical::{DOMAIN, layout::layout, svg::SvgExporter};
+    use plzdiagram_core::{ExportFormat, Exporter};
+
+    if spec.domain != DOMAIN.id {
+        return Err(vec![Issue {
+            code: "unsupported_domain",
+            path: "/domain".into(),
+            message: format!(
+                "render draws '{}' diagrams only, not '{}'.",
+                DOMAIN.id, spec.domain
+            ),
+            hint: format!(
+                "Set /domain to '{}' or use a domain that has a renderer.",
+                DOMAIN.id
+            ),
+        }]);
+    }
+    let resolved = layout(spec)?;
+    SvgExporter
+        .export(&resolved, ExportFormat::Svg)
+        .map_err(|mut issue| {
+            if let Some(path) = issue.path.strip_prefix("/spec/") {
+                issue.path = format!("/{path}");
+            }
+            vec![issue]
+        })
+}
+
 /// Check a specification against its built-in port definitions, if available.
 pub fn validate(spec: &DiagramSpec) -> Vec<Issue> {
     let catalog = (spec.domain == electrical::DOMAIN.id).then(|| electrical::CATALOG.as_slice());
