@@ -73,7 +73,7 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
                 let message = format!("Part type '{kind}' is not in the electrical catalog.");
                 let hint = format!("Use one of these types: {}.", kinds.join(", "));
                 issues.push(Issue {
-                    code: "unknown_type",
+                    code: "unknown_component",
                     path,
                     message,
                     hint,
