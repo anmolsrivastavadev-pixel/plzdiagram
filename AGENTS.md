@@ -20,9 +20,12 @@ Built:
 - Rust core: spec and layout types, validation of duplicate node IDs (`duplicate_id`)
   and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
   (`unknown_port`). The electrical catalog defines pins for battery, resistor and LED.
-- Electrical series-loop layout (`electrical::layout::layout`): one battery upright on
-  the left, two-pin parts clockwise around a grid rectangle, right-angle wires. Anything
-  else (branches, dangling parts, two batteries) returns `unsupported_topology`.
+- Electrical series-loop layout (`electrical::layout::layout`): pins joined by wires
+  form nets, and parts reduce to a series/parallel tree between the battery's pins. A
+  series loop is drawn with the battery upright on the left, two-pin parts clockwise
+  around a grid rectangle, right-angle wires. Parallel branches are recognised but not
+  drawn yet; they, bridges, dead ends, separate loops, shorted parts or battery, dangling
+  pins and extra batteries return `unsupported_topology`.
   Not yet wired into `Builtin::engine`, Python, the CLI or the desktop app.
 - SVG export for series loops (`electrical::svg::SvgExporter`, the core `Exporter`):
   IEC symbols for battery, resistor and LED (plain box for other types), labels, and
@@ -35,7 +38,7 @@ Built:
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that opens a minimal window.
 
-Planned, not built: parallel branches (ladder rungs), other domains' layout, domain
+Planned, not built: drawing parallel branches (ladder rungs), bridge circuits, other domains' layout, domain
 rules, drawing in the viewer, `render` in the Python CLI, and PNG export. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
