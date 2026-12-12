@@ -23,23 +23,25 @@ Built:
 - Electrical series-loop layout (`electrical::layout::layout`): one battery upright on
   the left, two-pin parts clockwise around a grid rectangle, right-angle wires. Anything
   else (branches, dangling parts, two batteries) returns `unsupported_topology`.
-  Not yet wired into `Builtin::engine`, Python, the CLI or the desktop app.
+  The CLI uses `plzdiagram_domains::render_svg` through PyO3. The desktop app and
+  `Builtin::engine` are still pending.
 - SVG export for series loops (`electrical::svg::SvgExporter`, the core `Exporter`):
   IEC symbols for battery, resistor and LED (plain box for other types), labels, and
   byte-stable output checked against `examples/electrical/series-loop.svg`. Try it with
-  `cargo run --bin render -- spec.json out.svg` (Rust only; the Python CLI has no
-  `render` yet). Regenerate the golden file with `UPDATE_GOLDEN=1 cargo test --locked`.
-- Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]` and the
-  `plzdiagram validate spec.json` command (prints a JSON list; exit 0 ok, 1 issues,
-  2 unreadable or malformed input).
+  `plz spec.json -o out.svg` or `cargo run --bin render -- spec.json out.svg`.
+  Regenerate the golden file with `UPDATE_GOLDEN=1 cargo test --locked`.
+- Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]`,
+  `plz` and `plzdiagram`. Both commands support validate and render from files, inline
+  JSON, stdin or named diagrams in the current directory's `.plz/diagrams.db`.
+  Use new, use, list, show, add and connect for incremental editing. See README.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that opens a minimal window.
 
 Planned, not built: parallel branches (ladder rungs), other domains' layout, domain
-rules, drawing in the viewer, `render` in the Python CLI, and PNG export. `crates/domains` reserves `flowchart`,
+rules, drawing in the viewer, and PNG export. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
-The old Pydantic models, catalog loader, `render` command and MCP placeholder were
+The old Pydantic models, catalog loader and MCP placeholder were
 removed when the core moved to Rust.
 
 ## Decisions
@@ -66,7 +68,7 @@ crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
 crates/domains/    Rust: built-in catalogs, domain-aware validation, electrical/layout.rs
                    and svg.rs, bin/render.rs
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
-python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py
+python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py, workspace.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates

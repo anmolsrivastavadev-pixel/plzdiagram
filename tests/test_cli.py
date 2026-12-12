@@ -12,7 +12,7 @@ LOOP = EXAMPLES / "electrical/series-loop.json"
 def plz(tmp_path):
     def run(*args, data=None, status=0):
         result = subprocess.run(
-            ["plz", *args], cwd=tmp_path, input=data, capture_output=True
+            ["plz", *args], cwd=tmp_path, input=data, capture_output=True, check=False
         )
         assert result.returncode == status, (result.stdout, result.stderr)
         if status == 2:
@@ -76,3 +76,24 @@ def test_bad_input_preserves_files(plz, tmp_path):
     (issue,) = json.loads(plz(EXAMPLES / "hello.json", "-o", source, status=1))
     assert issue["code"] == "unsupported_domain" and issue["path"] == "/domain"
     assert source.read_bytes() == LOOP.read_bytes()
+
+
+def test_render_protects_workspace_and_aliases(plz, tmp_path):
+    plz("new", "loop", "--from", LOOP)
+    before = plz("show")
+    db = tmp_path / ".plz/diagrams.db"
+    alias = tmp_path / "alias.svg"
+    alias.hardlink_to(db)
+    plz(LOOP, "-o", db, status=2)
+    plz("-", "-o", alias, data=LOOP.read_bytes(), status=2)
+    assert plz("show") == before
+
+
+def test_large_agent_graph(plz):
+    nodes = [{"id": str(i), "type": "box"} for i in range(10_000)]
+    edges = [{"from": str(i), "to": str(i + 1)} for i in range(len(nodes) - 1)]
+    graph = {"domain": "flowchart", "nodes": nodes, "edges": edges}
+    data = json.dumps(graph).encode()
+    assert json.loads(plz("validate", "-", data=data)) == []
+    plz("new", "big", "--from", "-", data=data)
+    assert json.loads(plz("show")) == graph

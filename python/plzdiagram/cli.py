@@ -57,17 +57,36 @@ def read_spec(source):
     return path.read_bytes(), path
 
 
+def write_svg(output, source, svg):
+    from tempfile import NamedTemporaryFile
+
+    if output.exists():
+        from .workspace import DATABASE
+
+        for path in (source, DATABASE):
+            if path is not None and path.exists() and output.samefile(path):
+                raise ValueError(f"choose an SVG path different from {path}")
+
+    # Replace only after the entire SVG has been written successfully.
+    file = NamedTemporaryFile(dir=output.parent, delete=False)
+    temp = Path(file.name)
+    try:
+        with file:
+            file.write(svg)
+        temp.replace(output)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def process(data, render=False, output=None, source=None):
     ok, result = _native.process_json(data, render)
     if ok and render:
         if output is None:
             sys.stdout.buffer.write(result)
         else:
-            if output.exists() and source is not None and output.samefile(source):
-                raise ValueError("choose an SVG path different from the input")
-            output.write_bytes(result)
+            write_svg(output, source, result)
     else:
-        sys.stdout.buffer.write(result + b"\n")
+        sys.stdout.buffer.writelines((result, b"\n"))
     return int(not ok)
 
 

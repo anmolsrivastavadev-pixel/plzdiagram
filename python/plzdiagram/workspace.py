@@ -31,7 +31,8 @@ def execute(db, args, seed):
     if args.command == "list":
         rows = db.execute("SELECT name, active FROM diagrams ORDER BY name")
         for name, active in rows:
-            print("*" if active else " ", name)
+            marker = "*" if active else " "
+            sys.stdout.buffer.write(f"{marker} {name}\n".encode())
         return 0
 
     if args.command in ("new", "use"):
@@ -67,12 +68,14 @@ def execute(db, args, seed):
             raise ValueError(f"unknown diagram {args.diagram!r}. Run plz list.")
     name, data = row
     if args.command == "show":
-        sys.stdout.buffer.write(data + b"\n")
+        sys.stdout.buffer.writelines((data, b"\n"))
         return 0
     if args.command in ("validate", "render"):
         return data, DATABASE
 
     spec = json.loads(data)
+    if not isinstance(spec, dict):
+        raise ValueError("expected a JSON object matching spec.schema.json")
     if args.command == "add":
         item = {"id": args.id, "type": args.type}
         if args.props is not None:
@@ -93,5 +96,5 @@ def execute(db, args, seed):
 def valid(data):
     ok, issues = _native.process_json(data, False)
     if not ok:
-        sys.stdout.buffer.write(issues + b"\n")
+        sys.stdout.buffer.writelines((issues, b"\n"))
     return ok
