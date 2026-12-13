@@ -26,7 +26,9 @@ Built:
   series loop goes clockwise around a grid rectangle; parallel branches become a ladder
   of upright rungs between rails, nested blocks included. Right-angle wires, one route
   per spec edge. Bridges, dead ends, separate loops, shorted parts or battery, dangling
-  pins and extra batteries return `unsupported_topology`.
+  pins return `unsupported_topology`. The first battery anchors the loop unless
+  a different negative terminal is grounded. Other batteries keep their pin
+  orientation as two-pin elements. Ground taps share the return rail.
   The `plz` CLI renders SVG through `plzdiagram_domains::render_svg` via PyO3.
   The desktop app and `Builtin::engine` are still pending.
 - Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).

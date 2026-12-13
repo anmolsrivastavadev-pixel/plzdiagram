@@ -112,9 +112,9 @@ fn circuits_that_are_not_one_series_loop_are_rejected() {
         (
             circuit(
                 "B1:battery R1:resistor B2:battery",
-                "B1.positive-R1.a R1.b-B2.positive B2.negative-B1.negative",
+                "B1.positive-R1.a R1.b-B1.negative B2.positive-B2.negative",
             ),
-            "/nodes/2/type",
+            "/nodes/2",
         ),
     ];
     for (spec, path) in cases {
@@ -220,4 +220,49 @@ fn unequal_row_counts_keep_one_grid_pitch_per_side() {
             .flatten()
             .all(|v| v % 20. == 0.)
     );
+}
+
+#[test]
+fn multiple_sources_preserve_both_orientations_in_one_loop() {
+    for (entry, exit) in [("positive", "negative"), ("negative", "positive")] {
+        let spec = circuit(
+            "B1:battery R1:resistor B2:battery",
+            &format!("B1.positive-R1.a R1.b-B2.{entry} B2.{exit}-B1.negative"),
+        );
+        check(&spec);
+        let Geometry::Plane(scene) = layout(&spec).unwrap().geometry else {
+            panic!()
+        };
+        let source = &scene.nodes["B2"];
+        assert!(source.ports[entry][1] < source.ports[exit][1]);
+    }
+}
+
+#[test]
+fn a_second_battery_can_occupy_a_parallel_rung() {
+    let spec = circuit(
+        "B1:battery B2:battery R:resistor",
+        "B1.positive-R.a R.b-B1.negative B1.positive-B2.positive B2.negative-B1.negative",
+    );
+    check(&spec);
+    let Geometry::Plane(scene) = layout(&spec).unwrap().geometry else {
+        panic!()
+    };
+    assert!(scene.nodes["B2"].ports["positive"][1] < scene.nodes["B2"].ports["negative"][1]);
+    assert_ne!(scene.nodes["B2"].min[0], scene.nodes["R"].min[0]);
+}
+
+#[test]
+fn a_grounded_source_takes_precedence_over_node_order() {
+    let spec = circuit(
+        "B2:battery R:resistor B1:battery G:ground",
+        "B1.positive-R.a R.b-B2.negative B2.positive-B1.negative G.gnd-B1.negative",
+    );
+    let result = layout(&spec).unwrap();
+    result.check_geometry().unwrap();
+    let Geometry::Plane(scene) = result.geometry else {
+        panic!()
+    };
+    assert_eq!(scene.nodes["B1"].ports["negative"][0], 0.);
+    assert!(scene.nodes["B2"].min[0] > 0.);
 }

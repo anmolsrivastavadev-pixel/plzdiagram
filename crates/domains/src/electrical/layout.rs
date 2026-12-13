@@ -15,9 +15,9 @@ const HALF_SHORT: f64 = GRID / 2.0;
 /// Room for one part and the wire after it along a side of the loop.
 const SLOT: f64 = 4.0 * GRID;
 const SOURCE: &str = "battery";
-const HINT: &str = "Only series-parallel circuits are supported for now: one battery, two-pin \
+const HINT: &str = "Only series-parallel circuits are supported for now: at least one battery, two-pin \
                     parts with every pin wired, joined in series or in parallel between the \
-                    battery's pins.";
+                    reference battery's pins.";
 /// Direction of travel on each side, clockwise: left (going up), top, right, bottom.
 const TRAVEL: [Point; 4] = [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]];
 
@@ -169,7 +169,7 @@ fn column_width(spec: &DiagramSpec, index: usize) -> f64 {
     SLOT.max((required / GRID).ceil() * GRID)
 }
 
-/// Lay out a series-parallel circuit around one battery.
+/// Lay out a series-parallel circuit around a reference battery.
 pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
     let issues = crate::validate(spec);
     if !issues.is_empty() {
@@ -212,14 +212,7 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
                 });
             }
             Some(1) if kind == "ground" => {}
-            Some(2) if kind != SOURCE || batteries.is_empty() => {}
-            Some(2) => {
-                let message = format!(
-                    "'{}' is a second battery; /nodes/{} is the source.",
-                    node.id, batteries[0]
-                );
-                issues.push(unsupported(path, message, "Remove the extra battery."));
-            }
+            Some(2) => {}
             Some(n) => {
                 let message =
                     format!("'{kind}' has {n} pins; the layout places two-pin parts only.");
@@ -337,8 +330,21 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
         let [a, b] = [a, b].map(|&(node, port)| root(&parent, 2 * node + port));
         parent[a.max(b)] = a.min(b);
     }
-    let nets = (0..parent.len()).map(|pin| root(&parent, pin)).collect();
-    let battery = batteries[0];
+    let nets: Vec<_> = (0..parent.len()).map(|pin| root(&parent, pin)).collect();
+    // Additional sources are ordinary oriented two-pin elements during
+    // reduction. Keep the first source on the left unless the drawing
+    // explicitly grounds a different battery's negative terminal.
+    let battery = spec
+        .nodes
+        .iter()
+        .position(|n| n.kind == "ground")
+        .and_then(|g| {
+            batteries
+                .iter()
+                .copied()
+                .find(|&i| nets[2 * i + 1] == nets[2 * g])
+        })
+        .unwrap_or(batteries[0]);
     Ok(Circuit {
         ports,
         wires,
