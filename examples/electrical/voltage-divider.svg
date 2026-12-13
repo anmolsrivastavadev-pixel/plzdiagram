@@ -14,6 +14,7 @@
 <line x1="0" y1="43" x2="0" y2="60"/>
 <line x1="9" y1="37" x2="-9" y2="37"/>
 <line x1="5" y1="43" x2="-5" y2="43" stroke-width="3"/>
+<path class="polarity" d="M-9 25h4M-7 23v4M-9 55h4" stroke-width="1"/>
 <text x="14" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">6 V</text>
 </g>
 <g class="part" data-node="R1" data-type="resistor" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -33,6 +34,7 @@
 <line x1="300" y1="50" x2="300" y2="60"/>
 <circle cx="300" cy="40" r="10"/>
 <text x="300" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="black" stroke="none">V</text>
+<path class="polarity" d="M291 25h4M293 23v4M291 55h4" stroke-width="1"/>
 <text x="314" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">V1 3 V</text>
 </g>
 </svg>
