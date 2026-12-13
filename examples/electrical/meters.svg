@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -44.08 550.67 226.67" width="1652" height="680">
+<svg xmlns="http://www.w3.org/2000/svg" color="black" viewBox="-30 -44.08 550.67 226.67" width="1652" height="680">
 <rect x="-30" y="-44.08" width="550.67" height="226.67" fill="white"/>
-<g class="wires" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <polyline points="0,60 0,0 120,0"/>
 <polyline points="160,0 280,0 280,20"/>
 <polyline points="280,60 280,100"/>
@@ -8,42 +8,42 @@
 <polyline points="400,60 400,0 280,0 280,20"/>
 <polyline points="400,100 400,160 0,160 0,100"/>
 </g>
-<circle cx="280" cy="0" r="2.5" fill="black"/>
-<circle cx="280" cy="160" r="2.5" fill="black"/>
-<g class="part" data-node="A1" data-type="ammeter" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="280" cy="0" r="2.5" fill="currentColor"/>
+<circle cx="280" cy="160" r="2.5" fill="currentColor"/>
+<g class="part" data-node="A1" data-type="ammeter" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="120" y1="0" x2="130" y2="0"/>
 <line x1="150" y1="0" x2="160" y2="0"/>
 <circle cx="140" cy="0" r="10"/>
-<text x="140" y="0" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="black" stroke="none">A</text>
+<text x="140" y="0" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="currentColor" stroke="none">A</text>
 <path class="polarity" d="M123 7h4M125 5v4M153 7h4" stroke-width="1"/>
-<text x="140" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">A1 100 mA range</text>
+<text x="140" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">A1 100 mA range</text>
 </g>
-<g class="part" data-node="B1" data-type="battery" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<g class="part" data-node="B1" data-type="battery" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="0" y1="60" x2="0" y2="77"/>
 <line x1="0" y1="83" x2="0" y2="100"/>
 <line x1="9" y1="77" x2="-9" y2="77"/>
 <line x1="5" y1="83" x2="-5" y2="83" stroke-width="3"/>
 <path class="polarity" d="M-9 65h4M-7 63v4M-9 95h4" stroke-width="1"/>
-<text x="14" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">9 V</text>
+<text x="14" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">9 V</text>
 </g>
-<g class="part" data-node="R1" data-type="resistor" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<g class="part" data-node="R1" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="280" y1="20" x2="280" y2="28"/>
 <line x1="280" y1="52" x2="280" y2="60"/>
 <polygon points="285,28 285,52 275,52 275,28"/>
-<text x="294" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">R1 100 Ω</text>
+<text x="294" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R1 100 Ω</text>
 </g>
-<g class="part" data-node="R2" data-type="resistor" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<g class="part" data-node="R2" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="280" y1="100" x2="280" y2="108"/>
 <line x1="280" y1="132" x2="280" y2="140"/>
 <polygon points="285,108 285,132 275,132 275,108"/>
-<text x="294" y="120" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">R2 200 Ω</text>
+<text x="294" y="120" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R2 200 Ω</text>
 </g>
-<g class="part" data-node="V1" data-type="voltmeter" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<g class="part" data-node="V1" data-type="voltmeter" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="400" y1="60" x2="400" y2="70"/>
 <line x1="400" y1="90" x2="400" y2="100"/>
 <circle cx="400" cy="80" r="10"/>
-<text x="400" y="80" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="black" stroke="none">V</text>
+<text x="400" y="80" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="currentColor" stroke="none">V</text>
 <path class="polarity" d="M391 65h4M393 63v4M391 95h4" stroke-width="1"/>
-<text x="414" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">V1 10 V range</text>
+<text x="414" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">V1 10 V range</text>
 </g>
 </svg>
