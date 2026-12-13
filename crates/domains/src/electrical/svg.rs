@@ -256,7 +256,11 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, ink: &st
         .chars()
         .filter(|c| !c.is_ascii() || "MWmw@%".contains(*c))
         .count();
-    let width = (2.0 * label_width(text) + wide as f64 * FONT) / 3.0;
+    // Ubuntu Light also has capitals wider than the default two-thirds
+    // em. A space saves at least the extra fifth of an em we allow each.
+    let capitals = text.chars().filter(|c| "DHNOQU".contains(*c)).count();
+    let extra = capitals.saturating_sub(text.matches(' ').count());
+    let width = (2.0 * label_width(text) + wide as f64 * FONT) / 3.0 + extra as f64 * FONT / 5.0;
     let half_height = FONT / 2.0;
     let (anchor, [x, y], left) = if x1 - x0 >= y1 - y0 {
         let at = [(x0 + x1) / 2.0, y0 - GAP - FONT / 2.0];

@@ -171,27 +171,29 @@ fn invalid_options_and_geometry_are_rejected() {
 
 #[test]
 fn zero_padding_keeps_wide_labels_and_strokes_inside_the_canvas() {
-    let mut diagram = example();
-    diagram.spec.nodes[2].label = Some("W".repeat(32));
-    let options = ExportOptions {
-        canvas: Canvas {
-            padding: 0.0,
-            background: None,
+    for glyph in ["W", "O"] {
+        let mut diagram = example();
+        diagram.spec.nodes[2].label = Some(glyph.repeat(32));
+        let options = ExportOptions {
+            canvas: Canvas {
+                padding: 0.0,
+                background: None,
+                ..Default::default()
+            },
             ..Default::default()
-        },
-        ..Default::default()
-    };
-    let bytes = options.export(&diagram, Png).unwrap();
-    let image = Pixmap::decode_png(&bytes).unwrap();
-    let (w, h) = (image.width(), image.height());
-    for y in 0..h {
-        for x in [0, w - 1] {
-            assert_eq!(image.pixel(x, y).unwrap().alpha(), 0);
+        };
+        let bytes = options.export(&diagram, Png).unwrap();
+        let image = Pixmap::decode_png(&bytes).unwrap();
+        let (w, h) = (image.width(), image.height());
+        for y in 0..h {
+            for x in [0, w - 1] {
+                assert_eq!(image.pixel(x, y).unwrap().alpha(), 0);
+            }
         }
-    }
-    for x in 0..w {
-        for y in [0, h - 1] {
-            assert_eq!(image.pixel(x, y).unwrap().alpha(), 0);
+        for x in 0..w {
+            for y in [0, h - 1] {
+                assert_eq!(image.pixel(x, y).unwrap().alpha(), 0);
+            }
         }
     }
 }
