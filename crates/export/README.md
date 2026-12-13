@@ -34,7 +34,10 @@ the open `same_file::Handle` used to read the spec. The CLI does this to
 reject input aliases including hard links. The writer encodes in memory,
 syncs a temporary file in the output directory and renames it into place.
 Use a regular writable destination. Symlinks and read-only files are refused.
-Replacement creates a new file with temporary-file permissions.
+On Unix, new exports use normal file permissions (mode `0666` filtered by the
+process umask, typically `0644`). Replacing a writable file preserves its
+read, write and execute bits. The replacement is a new file, so ownership
+and custom access control lists are not copied.
 
 ## Options
 
