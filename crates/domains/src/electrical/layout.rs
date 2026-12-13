@@ -22,7 +22,7 @@ const HINT: &str = "Only series-parallel circuits are supported for now: one bat
 const TRAVEL: [Point; 4] = [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]];
 
 type Point = [f64; 2];
-/// A pin as (node index, port index in the catalog).
+/// A pin as (node index, catalog port index or anonymous box end).
 type Pin = (usize, usize);
 
 struct Circuit {
@@ -145,6 +145,7 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
         let (kind, path) = (&node.kind, format!("/nodes/{i}/type"));
         let part = CATALOG.iter().find(|part| &part.kind == kind);
         match part.map(|part| part.ports.len()) {
+            Some(0) if kind == "custom" => {}
             None => {
                 let kinds: Vec<_> = CATALOG.iter().map(|part| part.kind.as_str()).collect();
                 let message = format!("Part type '{kind}' is not in the electrical catalog.");
@@ -185,6 +186,7 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
     }
 
     let mut wired = BTreeSet::new();
+    let mut box_ends = BTreeMap::<usize, usize>::new();
     let nodes: BTreeMap<_, _> = spec
         .nodes
         .iter()
@@ -219,6 +221,14 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
             // Validation has already checked the node and any named port.
             let (id, port) = endpoint.split_once('.').unwrap_or((endpoint, ""));
             let node = nodes[id];
+            // A custom box has no catalog pins. Map its two whole-node
+            // connections to opposite ends without inventing public ports.
+            if spec.nodes[node].kind == "custom" {
+                let end_index = box_ends.entry(node).or_default();
+                wire[end] = (node, *end_index);
+                *end_index += 1;
+                continue;
+            }
             let Some(p) = ports[node].iter().position(|name| name == port) else {
                 if !ports[node].is_empty() {
                     let message = format!("Endpoint '{endpoint}' does not name a pin of '{id}'.");
@@ -239,6 +249,15 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
         wires.push(wire);
     }
     for (i, node) in spec.nodes.iter().enumerate() {
+        if node.kind == "custom" {
+            let count = box_ends.get(&i).copied().unwrap_or(0);
+            if count != 2 {
+                let id = &node.id;
+                let message = format!("Custom part '{id}' needs two wires but has {count}.");
+                let fix = format!("Use '{id}' on exactly two wires. Branch at a neighbouring pin.");
+                issues.push(unsupported(format!("/nodes/{i}"), message, &fix));
+            }
+        }
         for (p, port) in ports[i].iter().enumerate() {
             if !wired.contains(&(i, p)) {
                 let id = &node.id;
@@ -438,10 +457,14 @@ impl Sheet<'_> {
         let placement = Placement {
             min: [center[0] - half_x, center[1] - half_y],
             max: [center[0] + half_x, center[1] + half_y],
-            ports: BTreeMap::from([
-                (names[entry].clone(), arrive),
-                (names[1 - entry].clone(), leave),
-            ]),
+            ports: if names.is_empty() {
+                BTreeMap::new()
+            } else {
+                BTreeMap::from([
+                    (names[entry].clone(), arrive),
+                    (names[1 - entry].clone(), leave),
+                ])
+            },
         };
         self.nodes
             .insert(self.spec.nodes[node].id.clone(), placement);
