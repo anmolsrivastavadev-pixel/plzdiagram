@@ -77,6 +77,14 @@ cargo run --bin render -- examples/electrical/series-loop.json out.layout.json -
 cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 18
 ```
 
+| Electrical example | Input | Drawing |
+| --- | --- | --- |
+| Series LED | [JSON](examples/electrical/series-loop.json) | [SVG](examples/electrical/series-loop.svg) |
+| Parallel LEDs | [JSON](examples/electrical/parallel.json) | [SVG](examples/electrical/parallel.svg) |
+| Voltage divider | [JSON](examples/electrical/voltage-divider.json) | [SVG](examples/electrical/voltage-divider.svg) |
+| RC circuit | [JSON](examples/electrical/rc.json) | [SVG](examples/electrical/rc.svg) |
+| Ammeter and voltmeter | [JSON](examples/electrical/meters.json) | [SVG](examples/electrical/meters.svg) |
+
 See the [export guide](crates/export/README.md) for Rust usage, options,
 limits and generated examples.
 

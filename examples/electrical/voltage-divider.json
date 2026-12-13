@@ -1,0 +1,17 @@
+{
+  "domain": "electrical",
+  "title": "Equal resistors divide 6 V into two 3 V drops",
+  "nodes": [
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 1000}},
+    {"id": "R2", "type": "resistor", "props": {"resistance_ohm": 1000}},
+    {"id": "V1", "type": "voltmeter", "props": {"across": ["R2"], "reading_v": 3}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "R1.a"},
+    {"from": "R1.b", "to": "R2.a"},
+    {"from": "R2.b", "to": "B1.negative"},
+    {"from": "V1.positive", "to": "R2.a"},
+    {"from": "V1.negative", "to": "B1.negative"}
+  ]
+}
