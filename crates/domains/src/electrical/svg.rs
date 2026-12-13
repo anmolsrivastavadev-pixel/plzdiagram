@@ -211,7 +211,10 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
             check_xml(id, "/geometry/scene/nodes".into())?;
         }
         let kind = node.map_or("", |node| node.kind.as_str());
-        let text = node.and_then(|node| node.label.as_deref()).unwrap_or(id);
+        let text = node
+            .map(super::layout::part_label)
+            .unwrap_or_else(|| id.clone());
+        check_xml(&text, format!("/geometry/scene/nodes/{id}"))?;
         let [id, kind_attr] = [id.as_str(), kind].map(escape);
         writeln!(
             body,
@@ -223,7 +226,7 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
         }
         bounds.add(placement.min);
         bounds.add(placement.max);
-        body.push_str(&label(placement, text, &mut bounds, canvas.padding));
+        body.push_str(&label(placement, &text, &mut bounds, canvas.padding));
         body.push_str("</g>\n");
     }
 
