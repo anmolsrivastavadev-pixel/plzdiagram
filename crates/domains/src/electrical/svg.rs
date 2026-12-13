@@ -36,7 +36,7 @@ impl Default for Style {
 impl Style {
     fn lines(self) -> String {
         format!(
-            r#"fill="none" stroke="black" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round""#,
+            r#"fill="none" stroke="currentColor" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round""#,
             num(self.stroke)
         )
     }
@@ -237,7 +237,7 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
         let [x, y] = [x, y].map(num);
         writeln!(
             body,
-            r#"<circle cx="{x}" cy="{y}" r="{radius}" fill="black"/>"#
+            r#"<circle cx="{x}" cy="{y}" r="{radius}" fill="currentColor"/>"#
         )
         .unwrap();
     }
@@ -296,7 +296,7 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, style: S
     let [x, y] = [x, y].map(num);
     format!(
         "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\" \
-         font-family=\"sans-serif\" font-size=\"{font}\" fill=\"black\" stroke=\"none\">{}</text>\n",
+         font-family=\"sans-serif\" font-size=\"{font}\" fill=\"currentColor\" stroke=\"none\">{}</text>\n",
         escape(text)
     )
 }
@@ -425,7 +425,7 @@ fn symbol(
             // Keep the letter upright even when the leads run vertically.
             shapes.push(format!(
                 "<text x=\"{x}\" y=\"{y}\" text-anchor=\"middle\" dominant-baseline=\"middle\" \
-                 font-family=\"sans-serif\" font-size=\"{meter}\" fill=\"black\" stroke=\"none\">{letter}</text>"
+                 font-family=\"sans-serif\" font-size=\"{meter}\" fill=\"currentColor\" stroke=\"none\">{letter}</text>"
             ));
             shapes
         }
