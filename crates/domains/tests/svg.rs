@@ -124,6 +124,7 @@ fn symbol_goldens() {
         "ammeter",
         "voltmeter",
         "ground",
+        "custom",
     ] {
         let scene = if kind == "ground" {
             let json = fs::read(root.join("ground.layout.json")).unwrap();
@@ -202,5 +203,38 @@ fn a_diode_has_the_led_body_without_light_arrows() {
     assert_eq!(
         led.lines().take(4).collect::<Vec<_>>(),
         diode.lines().take(4).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn custom_boxes_connect_whole_nodes_without_exposing_ports() {
+    let mut spec: plzdiagram_core::DiagramSpec = serde_json::from_str(include_str!(
+        "../../../examples/electrical/symbols/custom.json"
+    ))
+    .unwrap();
+    let result = layout(&spec).unwrap();
+    result.check_geometry().unwrap();
+    let image = svg(&result);
+    assert!(image.contains("Filter &amp; sensor"));
+    let Geometry::Plane(scene) = result.geometry else {
+        panic!()
+    };
+    let part = &scene.nodes["X1"];
+    assert!(part.ports.is_empty());
+    assert_eq!(scene.routes[0].last().unwrap()[0], part.min[0]);
+    assert_eq!(scene.routes[1].first().unwrap()[0], part.max[0]);
+
+    let mut extra = spec.edges[0].clone();
+    extra.from = "B1.negative".into();
+    spec.edges.push(extra);
+    let issue = &layout(&spec).unwrap_err()[0];
+    assert_eq!(issue.path, "/nodes/1");
+    assert!(issue.hint.contains("X1"));
+    spec.edges.truncate(1);
+    assert!(
+        layout(&spec)
+            .unwrap_err()
+            .iter()
+            .any(|i| i.message.contains("X1"))
     );
 }
