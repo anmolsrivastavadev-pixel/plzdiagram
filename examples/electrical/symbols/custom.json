@@ -1,0 +1,14 @@
+{
+  "domain": "electrical",
+  "title": "Custom module in series with a resistor",
+  "nodes": [
+    {"id": "B1", "type": "battery", "label": "9 V", "props": {"voltage_v": 9}},
+    {"id": "X1", "type": "custom", "label": "X1 Filter & sensor"},
+    {"id": "R1", "type": "resistor", "label": "R1 100 Ω", "props": {"resistance_ohm": 100}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "X1"},
+    {"from": "X1", "to": "R1.a"},
+    {"from": "R1.b", "to": "B1.negative"}
+  ]
+}
