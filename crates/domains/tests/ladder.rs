@@ -126,7 +126,7 @@ fn parallel_pair_nested_in_a_series_chain_inside_a_parallel_block() {
         "R1, LEDs, R3 top to bottom"
     );
     assert_eq!(d1.min[1], d2.min[1]);
-    assert_eq!(r1.min[1], r2.min[1], "the chain and R2 are side by side");
+    assert_eq!(d1.min[1], r2.min[1], "R2 is centered on the taller rung");
 }
 
 #[test]
@@ -225,4 +225,27 @@ fn only_the_outer_series_parts_move_to_the_rails() {
     assert!(bottom.ports["a"][0] > bottom.ports["b"][0]);
     let center = (bottom.min[0] + bottom.max[0]) / 2.0;
     assert!(center + 165.0 < last.min[0]);
+}
+
+#[test]
+fn short_stacks_spread_evenly_across_the_full_height() {
+    let scene = check(&circuit(
+        "B:battery A1:resistor A2:resistor A3:resistor A4:resistor X1:resistor X2:resistor Y1:resistor Y2:resistor Y3:resistor",
+        "B.positive-A1.a A1.b-A2.a A2.b-A3.a A3.b-A4.a A4.b-B.negative \
+        B.positive-X1.a X1.b-X2.a X2.b-B.negative \
+        B.positive-Y1.a Y1.b-Y2.a Y2.b-Y3.a Y3.b-B.negative",
+    ));
+    let center = |id: &str| {
+        let p = &scene.nodes[id];
+        [(p.min[0] + p.max[0]) / 2., (p.min[1] + p.max[1]) / 2.]
+    };
+    let [x1, x2] = ["X1", "X2"].map(center);
+    assert_eq!(x1[0], x2[0]);
+    assert_eq!([x1[1], x2[1]], [80., 240.]);
+    let [y1, y2, y3] = ["Y1", "Y2", "Y3"].map(center);
+    assert_eq!(y1[0], y2[0]);
+    assert_eq!(y2[0], y3[0]);
+    assert_eq!(y2[1] - y1[1], y3[1] - y2[1]);
+    assert_eq!(y2[1], 160.);
+    assert_eq!(y1[1] % 20., 0.);
 }
