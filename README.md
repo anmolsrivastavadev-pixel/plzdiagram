@@ -88,6 +88,11 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 See the [export guide](crates/export/README.md) for Rust usage, options,
 limits and generated examples.
 
+For multiple batteries, the first battery in node order anchors the left side.
+Grounding a battery’s negative pin selects it as the reference instead.
+Additional batteries can sit in series or in parallel. Their pin connections
+set their orientation. The renderer does not simulate current or voltage.
+
 ### Python library and CLI
 
 Run from the repository root. The standard CPython test range is 3.11–3.15.
