@@ -218,7 +218,7 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
             r#"<g class="part" data-node="{id}" data-type="{kind_attr}" {STROKE}>"#
         )
         .unwrap();
-        for shape in symbol(kind, placement, &mut bounds) {
+        for shape in symbol(node, placement, &mut bounds) {
             writeln!(body, "{shape}").unwrap();
         }
         bounds.add(placement.min);
@@ -255,8 +255,14 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, padding:
 }
 
 /// Shapes for one part, drawn along the line from its first catalog pin to its second.
-fn symbol(kind: &str, placement: &Placement<Point>, bounds: &mut Bounds) -> Vec<String> {
+fn symbol(
+    node: Option<&plzdiagram_core::Node>,
+    placement: &Placement<Point>,
+    bounds: &mut Bounds,
+) -> Vec<String> {
     let plain = || vec![rect(placement.min, placement.max)];
+    let Some(node) = node else { return plain() };
+    let kind = node.kind.as_str();
     let part = CATALOG.iter().find(|part| part.kind == kind);
     let pins = part.and_then(|part| {
         let pin = |i: usize| placement.ports.get(part.ports.get(i)?).copied();
@@ -297,7 +303,28 @@ fn symbol(kind: &str, placement: &Placement<Point>, bounds: &mut Bounds) -> Vec<
         let thin = |shape: String| shape.replace("/>", r#" stroke-width="0.75"/>"#);
         [line(t, 6.5, tip_t, tip_s), shape("polyline", &head)].map(thin)
     };
+    let circle = |t, r: f64| {
+        let [x, y] = at(t, 0.0).map(num);
+        format!(r#"<circle cx="{x}" cy="{y}" r="{r}"/>"#)
+    };
     match kind {
+        "switch" => {
+            let mut shapes = leads(-10.0, 10.0).to_vec();
+            // Pivot on the first contact. An unspecified switch is normally open.
+            let blade = if node.props.get("state").and_then(|v| v.as_str()) == Some("closed") {
+                line(-6.0, 0.0, 6.0, 0.0)
+            } else {
+                line(-6.4, -1.2, 4.0, -9.0)
+            };
+            shapes.extend([circle(-8.0, 2.0), circle(8.0, 2.0), blade]);
+            shapes
+        }
+        "lamp" => {
+            let mut shapes = leads(-10.0, 10.0).to_vec();
+            let d = 10.0 * std::f64::consts::FRAC_1_SQRT_2;
+            shapes.extend([circle(0.0, 10.0), line(-d, -d, d, d), line(-d, d, d, -d)]);
+            shapes
+        }
         // Long plate at the positive pin, short thick plate at the negative pin.
         "battery" => [
             leads(-3.0, 3.0).to_vec(),
