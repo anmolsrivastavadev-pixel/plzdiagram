@@ -238,3 +238,43 @@ fn parallel_circuit_exports_share_the_resolved_ladder() {
         expected.replace("\r\n", "\n")
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn new_exports_follow_the_same_umask_as_regular_files() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let reference = dir.path().join("regular");
+    std::fs::write(&reference, b"").unwrap();
+    let expected = reference.metadata().unwrap().permissions().mode() & 0o777;
+    let options = ExportOptions::default();
+    let diagram = example();
+    for name in ["scene.svg", "scene.png", "scene.pdf", "scene.layout.json"] {
+        let path = dir.path().join(name);
+        options.write_file(&diagram, &path, None, None).unwrap();
+        assert_eq!(
+            path.metadata().unwrap().permissions().mode() & 0o777,
+            expected,
+            "{name}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn replacing_an_export_keeps_private_and_shared_modes() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("scene.svg");
+    for mode in [0o600, 0o640, 0o664] {
+        std::fs::write(&path, b"old").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        ExportOptions::default()
+            .write_file(&example(), &path, None, None)
+            .unwrap();
+        assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, mode);
+        assert!(std::fs::read(&path).unwrap().starts_with(b"<svg "));
+    }
+}
