@@ -10,6 +10,7 @@
 <line x1="0" y1="83" x2="0" y2="100"/>
 <line x1="9" y1="77" x2="-9" y2="77"/>
 <line x1="5" y1="83" x2="-5" y2="83" stroke-width="3"/>
+<path class="polarity" d="M-9 65h4M-7 63v4M-9 95h4" stroke-width="1"/>
 <text x="14" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">9 V</text>
 </g>
 <g class="part" data-node="L1" data-type="inductor" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">

@@ -258,3 +258,23 @@ fn values_use_engineering_units_and_respect_display_text() {
         .insert("capacitance_f".into(), serde_json::json!(1e-7));
     assert!(svg(&scene).contains(">R1 100 nF</text>"));
 }
+
+#[test]
+fn polarity_follows_the_named_pins() {
+    let mut circuit = example();
+    let original = svg(&circuit);
+    assert_eq!(original.matches("class=\"polarity\"").count(), 2);
+    assert!(original.contains("M-9 65h4M-7 63v4M-9 95h4"));
+    for edge in &mut circuit.spec.edges {
+        for endpoint in [&mut edge.from, &mut edge.to] {
+            if endpoint == "D1.anode" {
+                *endpoint = "D1.cathode".into();
+            } else if endpoint == "D1.cathode" {
+                *endpoint = "D1.anode".into();
+            }
+        }
+    }
+    let reversed = svg(&layout(&circuit.spec).unwrap());
+    assert!(original.contains("M151 65h4M153 63v4M151 95h4"));
+    assert!(reversed.contains("M151 95h4M153 93v4M151 65h4"));
+}

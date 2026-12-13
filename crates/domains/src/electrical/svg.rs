@@ -222,6 +222,9 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
         for shape in symbol(node, placement, &mut bounds) {
             writeln!(body, "{shape}").unwrap();
         }
+        if let Some(marks) = polarity(kind, placement, &mut bounds) {
+            writeln!(body, "{marks}").unwrap();
+        }
         bounds.add(placement.min);
         bounds.add(placement.max);
         body.push_str(&label(placement, &text, &mut bounds));
@@ -274,6 +277,33 @@ fn ground([x, y]: Point, variant: Option<&str>, bounds: &mut Bounds) -> Vec<Stri
         _ => shapes.extend([line(-6.0, 20.0, 6.0, 20.0), line(-3.0, 24.0, 3.0, 24.0)]),
     }
     shapes
+}
+
+/// Signs stay upright and follow the named pins, including reversed parts.
+/// The sign pair sits alongside the leads, on the side opposite the label.
+fn polarity(kind: &str, part: &Placement<Point>, bounds: &mut Bounds) -> Option<String> {
+    let pins = match kind {
+        "battery" | "ammeter" | "voltmeter" => ["positive", "negative"],
+        "diode" | "led" => ["anode", "cathode"],
+        _ => return None,
+    };
+    let [a, b] = pins.map(|name| part.ports.get(name).copied());
+    let (a, b) = (a?, b?);
+    let upright = a[0] == b[0];
+    let offset = if upright { [-7., 0.] } else { [0., 7.] };
+    let mut path = String::new();
+    for (pin, other, positive) in [(a, b, true), (b, a, false)] {
+        let [x, y] = [0, 1].map(|i| pin[i] + (other[i] - pin[i]) * 0.125 + offset[i]);
+        bounds.add([x - 2., y - 2.]);
+        bounds.add([x + 2., y + 2.]);
+        write!(path, "M{} {}h4", num(x - 2.), num(y)).unwrap();
+        if positive {
+            write!(path, "M{} {}v4", num(x), num(y - 2.)).unwrap();
+        }
+    }
+    Some(format!(
+        r#"<path class="polarity" d="{path}" stroke-width="1"/>"#
+    ))
 }
 
 /// Shapes for one part, drawn along the line from its first catalog pin to its second.
