@@ -130,6 +130,18 @@ fn parallel_pair_nested_in_a_series_chain_inside_a_parallel_block() {
 }
 
 #[test]
+fn a_ground_tap_cannot_replace_the_return_rail() {
+    let spec = circuit(
+        "B:battery R:resistor S:resistor G:ground",
+        "B.positive-R.a R.b-S.a S.b-R.a B.negative-G.gnd",
+    );
+    let issue = &layout(&spec).unwrap_err()[0];
+    assert_eq!(issue.code, "unsupported_topology");
+    assert!(issue.message.contains("B.negative"));
+    assert!(issue.hint.contains("return wire"));
+}
+
+#[test]
 fn a_bridge_or_shorted_battery_is_rejected() {
     let bridge = circuit(
         "B1:battery R1:resistor R2:resistor R3:resistor R4:resistor R5:resistor",
