@@ -114,10 +114,25 @@ fn xml_character_checks_cover_attributes_and_unicode_labels() {
 fn symbol_goldens() {
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/electrical/symbols");
-    for kind in ["capacitor", "inductor", "switch", "lamp", "diode", "led"] {
-        let json = fs::read(root.join(format!("{kind}.json"))).unwrap();
-        let spec = serde_json::from_slice(&json).unwrap();
-        let actual = svg(&layout(&spec).unwrap());
+    for kind in [
+        "capacitor",
+        "inductor",
+        "switch",
+        "lamp",
+        "diode",
+        "led",
+        "ammeter",
+        "voltmeter",
+        "ground",
+    ] {
+        let scene = if kind == "ground" {
+            let json = fs::read(root.join("ground.layout.json")).unwrap();
+            serde_json::from_slice(&json).unwrap()
+        } else {
+            let json = fs::read(root.join(format!("{kind}.json"))).unwrap();
+            layout(&serde_json::from_slice(&json).unwrap()).unwrap()
+        };
+        let actual = svg(&scene);
         let golden = root.join(format!("{kind}.svg"));
         if env::var("UPDATE_GOLDEN").as_deref() == Ok("1") {
             fs::write(&golden, &actual).unwrap();
