@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Regenerate with cargo run --locked -p plzdiagram-domains --example gallery -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Electrical circuits · plzdiagram</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#182c38;--accent:#076558;--rule:#cbd6d4;font:16px/1.45 system-ui,sans-serif;color:var(--ink);background:#f2f5f2}
+body{max-width:1360px;margin:auto;padding:clamp(18px,4vw,58px)}
+header,section,article div,footer,dialog div{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid var(--rule);font-weight:700}
+header b{font-size:21px;letter-spacing:-.05em}
+header span,article span{font:600 12px ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+section{margin:38px 0 28px}
+h1{margin:0;font:normal clamp(36px,5vw,68px)/1.1 Georgia,serif;letter-spacing:-.05em}
+input,button{font:inherit;color:inherit}
+input{padding:12px 15px;border:1px solid #9eb1ae;border-radius:8px;width:min(100%,330px);background:white}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:22px}
+article{background:white;border:1px solid var(--rule);border-radius:12px;padding:20px;display:flex;flex-direction:column}
+[hidden]{display:none}
+.preview{padding:0;cursor:zoom-in;background:white;border:none;margin:auto 0;display:block}
+.preview svg{display:block;width:100%;height:225px;transition:transform .15s ease}
+.preview:hover svg{transform:scale(1.04)}
+article div{border-top:1px solid #e3eae8;margin-top:18px;padding-top:16px}
+a{font-size:14px;color:var(--accent);font-weight:600;text-underline-offset:4px}
+h2{margin:8px 0 0;font-size:19px;line-height:1.3;letter-spacing:-.02em;min-height:2.6em}
+footer{border-top:1px solid var(--rule);margin-top:42px;padding:20px 0;color:#48615d}
+dialog{width:min(94vw,1040px);border:0;border-radius:12px;color:inherit;padding:24px}
+dialog::backdrop{background:#102b39bb}
+dialog svg{width:100%;height:65vh}
+dialog button{background:var(--accent);color:white;border:none;border-radius:6px;padding:8px 16px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.preview svg{transition:none}}
+@media print{input,dialog{display:none}article{break-inside:avoid}main{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><b>plzdiagram</b><span aria-live="polite" id="count">@COUNT@ circuits</span></header>
+<section>
+<h1>Electrical circuits</h1>
+<input type="search" placeholder="Search circuits or parts" aria-label="Search circuits or parts">
+</section>
+<main>
+@CARDS@</main>
+<p hidden id="empty">No matching circuits. Try a part name such as resistor.</p>
+<footer><span>Other example inputs</span>
+@OTHER@</footer>
+<dialog aria-labelledby="detail"><div><strong id="detail"></strong><form method="dialog"><button>Close</button></form></div></dialog>
+<script>
+const search=document.querySelector('input'), cards=[...document.querySelectorAll('article')];
+const dialog=document.querySelector('dialog');
+search.addEventListener('input',()=>{
+  const query=search.value.trim().toLowerCase();
+  let count=0;
+  for(const card of cards){
+    card.hidden=!(card.querySelector('h2').textContent+' '+card.dataset.tags).toLowerCase().includes(query);
+    if(!card.hidden) count++;
+  }
+  document.querySelector('#count').textContent=count+(count===1?' circuit':' circuits');
+  document.querySelector('#empty').hidden=count!==0;
+});
+for(const card of cards)card.querySelector('button').addEventListener('click',()=>{
+  document.querySelector('#detail').textContent=card.querySelector('h2').textContent;
+  dialog.querySelector('svg')?.remove();
+  dialog.append(card.querySelector('svg').cloneNode(true));
+  dialog.showModal();
+});
+</script>
+</body>
+</html>
