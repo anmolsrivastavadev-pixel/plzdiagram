@@ -1,0 +1,14 @@
+{
+  "domain": "electrical",
+  "title": "Open and closed switches in series",
+  "nodes": [
+    {"id": "B1", "type": "battery", "label": "9 V", "props": {"voltage_v": 9}},
+    {"id": "S1", "type": "switch", "label": "S1 open", "props": {"state": "open"}},
+    {"id": "S2", "type": "switch", "label": "S2 closed", "props": {"state": "closed"}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "S1.a"},
+    {"from": "S1.b", "to": "S2.b"},
+    {"from": "S2.a", "to": "B1.negative"}
+  ]
+}

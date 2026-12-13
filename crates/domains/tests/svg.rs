@@ -111,10 +111,10 @@ fn xml_character_checks_cover_attributes_and_unicode_labels() {
 }
 
 #[test]
-fn passive_symbol_goldens() {
+fn symbol_goldens() {
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/electrical/symbols");
-    for kind in ["capacitor", "inductor"] {
+    for kind in ["capacitor", "inductor", "switch", "lamp"] {
         let json = fs::read(root.join(format!("{kind}.json"))).unwrap();
         let spec = serde_json::from_slice(&json).unwrap();
         let actual = svg(&layout(&spec).unwrap());
@@ -147,4 +147,19 @@ fn reversing_inductor_pins_keeps_the_coil_on_the_same_side() {
     }
     let image = svg(&layout(&spec).unwrap());
     assert_eq!(image.matches(" A3 3 0 0 0 ").count(), 8);
+}
+
+#[test]
+fn a_switch_without_a_state_defaults_to_open() {
+    let mut spec: plzdiagram_core::DiagramSpec = serde_json::from_str(include_str!(
+        "../../../examples/electrical/symbols/switch.json"
+    ))
+    .unwrap();
+    let original = svg(&layout(&spec).unwrap());
+    spec.nodes[1].props.clear();
+    assert_eq!(svg(&layout(&spec).unwrap()), original);
+    spec.nodes[1]
+        .props
+        .insert("state".into(), serde_json::json!("closed"));
+    assert_ne!(svg(&layout(&spec).unwrap()), original);
 }
