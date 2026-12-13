@@ -46,6 +46,13 @@ and inherit the text colour when embedded inline.
 cargo run --locked --bin render -- examples/electrical/meters.json meters-dark.svg --background '#111827'
 ```
 
+## Visible titles and captions
+
+In Rust, pass `DrawingOptions` to `ExportOptions::export_with_options` for
+SVG, PNG or PDF. Set `show_title: true` to display the spec title beneath
+the diagram and `caption: Some("…")` to add a separate line of text.
+Both options default to hidden. Layout JSON excludes presentation settings.
+
 ## Options
 
 | Option | Behavior |
