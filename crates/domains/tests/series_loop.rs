@@ -189,3 +189,35 @@ fn long_series_loop_keeps_all_parts_and_routes() {
     assert_eq!(scene.routes.len(), 1001);
     assert!(scene.routes.iter().all(|r| r.len() >= 2));
 }
+
+#[test]
+fn unequal_row_counts_keep_one_grid_pitch_per_side() {
+    let spec = circuit(
+        "B:battery A:resistor C:resistor D:resistor E:resistor F:resistor G:resistor H:resistor \
+        I:resistor J:resistor K:resistor L:resistor M:resistor N:resistor",
+        "B.positive-A.a A.b-C.a C.b-D.a D.b-E.a E.b-F.a F.b-G.a G.b-H.a H.b-I.a I.b-J.a \
+        J.b-K.a K.b-L.a L.b-M.a M.b-N.a N.b-B.negative",
+    );
+    let Geometry::Plane(scene) = layout(&spec).unwrap().geometry else {
+        panic!()
+    };
+    // Four parts share the bottom side opposite a row of five.
+    let x = ["K", "L", "M", "N"].map(|id| scene.nodes[id].ports["a"][0]);
+    assert!(x[0] > x[1]);
+    assert_eq!(x[0] - x[1], x[1] - x[2]);
+    assert_eq!(x[1] - x[2], x[2] - x[3]);
+    for node in scene.nodes.values() {
+        for coord in node.min.into_iter().chain(node.max) {
+            assert_eq!(coord % 10., 0.);
+        }
+        assert!(node.ports.values().flatten().all(|v| v % 20. == 0.));
+    }
+    assert!(
+        scene
+            .routes
+            .iter()
+            .flatten()
+            .flatten()
+            .all(|v| v % 20. == 0.)
+    );
+}
