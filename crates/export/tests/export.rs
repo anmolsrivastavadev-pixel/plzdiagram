@@ -258,3 +258,33 @@ fn auto_fit_adds_the_same_margin_on_all_sides() {
     let (w, h) = dimensions(10.);
     assert_eq!(dimensions(20.), (w + 60, h + 60));
 }
+
+#[test]
+fn dark_and_transparent_circuits_use_current_color() {
+    let options = ExportOptions {
+        canvas: Canvas::dark(),
+        ..Default::default()
+    };
+    let spec =
+        serde_json::from_str(include_str!("../../../examples/electrical/meters.json")).unwrap();
+    let scene = layout(&spec).unwrap();
+    let svg = String::from_utf8(options.export(&scene, Svg).unwrap()).unwrap();
+    assert!(svg.contains(r#"color="white""#));
+    assert!(svg.contains(r#"stroke="currentColor""#));
+    assert!(svg.contains(r#"fill="currentColor""#));
+    assert!(!svg.contains("black"));
+    let png = Pixmap::decode_png(&options.export(&scene, Png).unwrap()).unwrap();
+    assert_eq!(png.pixel(0, 0).unwrap().red(), 17);
+    assert!(png.pixels().iter().any(|p| p.red() == 255));
+    assert!(options.export(&scene, Pdf).unwrap().starts_with(b"%PDF"));
+    let clear = ExportOptions {
+        canvas: Canvas {
+            background: None,
+            ..Canvas::light()
+        },
+        ..Default::default()
+    };
+    let svg = String::from_utf8(clear.export(&scene, Svg).unwrap()).unwrap();
+    assert!(!svg.contains(" color="));
+    assert_eq!(Canvas::light(), Canvas::default());
+}
