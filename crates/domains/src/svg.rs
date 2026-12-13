@@ -68,6 +68,7 @@ impl Canvas {
     pub(crate) fn frame(
         &self,
         [x0, y0, x1, y1]: [f64; 4],
+        metadata: &str,
         body: String,
         margin: f64,
     ) -> Result<String, Issue> {
@@ -141,7 +142,7 @@ impl Canvas {
             .map(|_| format!(r#" color="{}""#, self.ink()))
             .unwrap_or_default();
         Ok(format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\"{color} viewBox=\"{x} {y} {w} {h}\" width=\"{width}\" height=\"{height}\">\n{background}{body}</svg>\n"
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"{color} role=\"img\" viewBox=\"{x} {y} {w} {h}\" width=\"{width}\" height=\"{height}\">\n{metadata}{background}{body}</svg>\n"
         ))
     }
 }
