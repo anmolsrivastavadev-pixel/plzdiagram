@@ -320,21 +320,36 @@ fn captions_are_optional_escaped_and_inside_the_canvas() {
 #[test]
 fn accessible_text_follows_the_circuit_and_escapes_titles() {
     let mut scene = example();
-    scene.spec.title = Some("A & B <loop>".into());
+    let expected = svg(&scene);
+    scene.spec.title = Some("x".repeat(200_000));
     let image = svg(&scene);
-    assert!(image.contains("<title>A &amp; B &lt;loop&gt;</title>"));
+    assert_eq!(image, expected);
+    assert!(image.contains("<title>Electrical circuit with battery, resistor and LED</title>"));
     assert!(image.contains("resistor R1 470 Ω, then LED D1 Red"));
     assert!(image.find("<desc>").unwrap() < image.find("<rect ").unwrap());
-    scene.spec.title = None;
-    assert!(svg(&scene).contains("<title>Electrical circuit</title>"));
-    scene.spec.title = Some("bad\u{1}".into());
-    assert_eq!(
-        SvgExporter
-            .export(&scene, ExportFormat::Svg)
-            .unwrap_err()
-            .path,
-        "/spec/title"
+    use plzdiagram_domains::{
+        electrical::svg::{DrawingOptions, draw_with_options},
+        svg::Canvas,
+    };
+    let titled = |circuit: &ResolvedLayout| {
+        draw_with_options(
+            circuit,
+            &Canvas::default(),
+            0.,
+            DrawingOptions {
+                show_title: true,
+                ..Default::default()
+            },
+        )
+    };
+    scene.spec.title = Some("A & B <loop>".into());
+    assert!(
+        titled(&scene)
+            .unwrap()
+            .contains("<title>A &amp; B &lt;loop&gt;</title>")
     );
+    scene.spec.title = Some("bad\u{1}".into());
+    assert_eq!(titled(&scene).unwrap_err().path, "/spec/title");
 }
 
 #[test]
