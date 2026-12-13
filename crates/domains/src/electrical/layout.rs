@@ -686,6 +686,18 @@ impl Sheet<'_> {
         self.circuit.wires.iter().map(route).collect()
     }
 
+    fn vertical_part(
+        &mut self,
+        pins: &mut BTreeMap<Pin, (Point, Point)>,
+        (node, entry): Pin,
+        [x, y]: Point,
+        [top, bottom]: [f64; 2],
+    ) {
+        let [arrive, leave] = self.put((node, entry), TRAVEL[2], [x, y]);
+        pins.insert((node, entry), (arrive, [x, top]));
+        pins.insert((node, 1 - entry), (leave, [x, bottom]));
+    }
+
     /// Draw a block upright on centre line `x`, between rails at `top` and `bottom`.
     fn upright(
         &mut self,
@@ -696,25 +708,35 @@ impl Sheet<'_> {
     ) {
         match tree {
             &Tree::Part(node, entry) => {
-                // Center voltage probes on the span between their two taps.
-                let y = if self.spec.nodes[node].kind == "voltmeter" {
-                    snap((top + bottom) / 2.0)
-                } else {
-                    top + SLOT / 2.0
-                };
-                let [arrive, leave] = self.put((node, entry), TRAVEL[2], [x, y]);
-                pins.insert((node, entry), (arrive, [x, top]));
-                pins.insert((node, 1 - entry), (leave, [x, bottom]));
+                self.vertical_part(
+                    pins,
+                    (node, entry),
+                    [x, snap((top + bottom) / 2.0)],
+                    [top, bottom],
+                );
             }
             Tree::Series(items) => {
-                let mut y = top;
+                // Stretch shorter rungs evenly. Keep the added pitch on
+                // the grid and split the remainder between the outer leads.
+                let count = items.len() as f64;
+                let spare = bottom - top - tree.height();
+                let extra = (spare / count / GRID).floor() * GRID;
+                let mut y = top + (spare - extra * count) / 2.0;
                 for (i, item) in items.iter().enumerate() {
-                    let end = if i + 1 == items.len() {
-                        bottom
+                    let end = y + item.height() + extra;
+                    let span = [
+                        if i == 0 { top } else { snap(y) },
+                        if i + 1 == items.len() {
+                            bottom
+                        } else {
+                            snap(end)
+                        },
+                    ];
+                    if let &Tree::Part(node, entry) = item {
+                        self.vertical_part(pins, (node, entry), [x, snap((y + end) / 2.0)], span);
                     } else {
-                        y + item.height()
-                    };
-                    self.upright(pins, item, x, [y, end]);
+                        self.upright(pins, item, x, span);
+                    }
                     y = end;
                 }
             }
