@@ -766,3 +766,60 @@ impl Sheet<'_> {
         }
     }
 }
+
+/// Describe paths in electrical order, including nested branches. Imported
+/// scenes may only show isolated symbols, so keep an inventory fallback.
+pub(super) fn description(spec: &DiagramSpec) -> String {
+    fn part(n: &plzdiagram_core::Node) -> String {
+        let kind = if n.kind == "led" { "LED" } else { &n.kind };
+        let label = part_label(n);
+        if n.kind == SOURCE && label != n.id {
+            format!("battery {} ({label})", n.id)
+        } else {
+            format!("{kind} {label}")
+        }
+    }
+    fn path(tree: &Tree, spec: &DiagramSpec) -> String {
+        match tree {
+            Tree::Part(i, _) => part(&spec.nodes[*i]),
+            Tree::Series(items) => items
+                .iter()
+                .map(|item| path(item, spec))
+                .collect::<Vec<_>>()
+                .join(", then "),
+            Tree::Parallel(items) => {
+                let branches = items
+                    .iter()
+                    .map(|item| format!("({})", path(item, spec)))
+                    .collect::<Vec<_>>()
+                    .join(" and ");
+                format!("{} parallel branches {branches}", items.len())
+            }
+        }
+    }
+    if spec.nodes.is_empty() {
+        return "Empty electrical diagram.".into();
+    }
+    if spec.domain == "electrical"
+        && crate::validate(spec).is_empty()
+        && let Ok(circuit) = connect(spec)
+        && let Ok(tree) = reduce(spec, &circuit)
+    {
+        let source = part(&spec.nodes[circuit.battery]);
+        let mut text = format!(
+            "The circuit runs from the positive terminal of {source} through {} to the negative terminal.",
+            path(&tree, spec)
+        );
+        for ground in spec.nodes.iter().filter(|node| node.kind == "ground") {
+            text.push_str(&format!(
+                " Ground {} connects to the return rail.",
+                ground.id
+            ));
+        }
+        return text;
+    }
+    format!(
+        "Electrical diagram containing {}.",
+        spec.nodes.iter().map(part).collect::<Vec<_>>().join(", ")
+    )
+}
