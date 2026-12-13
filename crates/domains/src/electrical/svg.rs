@@ -306,7 +306,21 @@ pub fn draw_with_options(
         bounds.add([center + half, baseline + size * 0.4]);
         writeln!(body,r#"<text x="{}" y="{}" text-anchor="middle" font-family="sans-serif" font-size="{}" font-weight="{weight}" fill="currentColor">{}</text>"#,num(center),num(baseline),num(size),escape(text)).unwrap();
     }
-    canvas.frame(bounds.0.unwrap_or_default(), body, margin)
+    let title = layout
+        .spec
+        .title
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("Electrical circuit");
+    check_xml(title, "/spec/title".into())?;
+    let description = super::layout::description(&layout.spec);
+    check_xml(&description, "/spec".into())?;
+    let metadata = format!(
+        "<title>{}</title>\n<desc>{}</desc>\n",
+        escape(title),
+        escape(&description)
+    );
+    canvas.frame(bounds.0.unwrap_or_default(), &metadata, body, margin)
 }
 
 /// Text above horizontal parts and right of upright ones. Its estimated size grows the view.
