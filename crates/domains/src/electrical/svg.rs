@@ -192,11 +192,9 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
     body.push_str("</g>\n");
 
     const RADIUS: f64 = 2.5;
-    // Keep the wire framing unless a dot would extend beyond the padding.
-    let extra = (RADIUS - canvas.padding).max(0.0);
     for [x, y] in junctions(&scene.routes) {
-        bounds.add([x - extra, y - extra]);
-        bounds.add([x + extra, y + extra]);
+        bounds.add([x - RADIUS, y - RADIUS]);
+        bounds.add([x + RADIUS, y + RADIUS]);
         let [x, y] = [x, y].map(num);
         writeln!(
             body,
@@ -226,7 +224,7 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
         }
         bounds.add(placement.min);
         bounds.add(placement.max);
-        body.push_str(&label(placement, &text, &mut bounds, canvas.padding));
+        body.push_str(&label(placement, &text, &mut bounds));
         body.push_str("</g>\n");
     }
 
@@ -234,13 +232,16 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
 }
 
 /// Text above horizontal parts and right of upright ones. Its estimated size grows the view.
-fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, padding: f64) -> String {
+fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds) -> String {
     let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
-    // Keep the original framing for short labels. Allow for wide glyphs and
-    // descenders that extend beyond the nominal text box into the padding.
-    let full = label_width(text);
-    let width = (full * 0.6).max(full - padding);
-    let half_height = (FONT / 2.0).max(FONT - padding);
+    // Estimate the text box independently of the requested margin.
+    // Reserve an em for broad glyphs, including non-ASCII symbols.
+    let wide = text
+        .chars()
+        .filter(|c| !c.is_ascii() || "MWmw@%".contains(*c))
+        .count();
+    let width = (2.0 * label_width(text) + wide as f64 * FONT) / 3.0;
+    let half_height = FONT / 2.0;
     let (anchor, [x, y], left) = if x1 - x0 >= y1 - y0 {
         let at = [(x0 + x1) / 2.0, y0 - GAP - FONT / 2.0];
         ("middle", at, at[0] - width / 2.0)
