@@ -208,6 +208,16 @@ fn topology(spec: &DiagramSpec) -> Result<Topology<'_>, Vec<Issue>> {
         }
         let index = wires[0].0;
         ground = Some((index, circuit.wires.remove(index)[0] == pin, node));
+        // The reference cannot substitute for the return path. The series
+        // walk below requires every remaining circuit pin to have a peer.
+        if !circuit.wires.iter().any(|wire| wire.contains(&negative)) {
+            let source = &spec.nodes[circuit.battery].id;
+            return Err(vec![unsupported(
+                format!("/nodes/{}", circuit.battery),
+                format!("'{source}.negative' connects only to ground '{}'.", node.id),
+                &format!("Add a return wire from the load to '{source}.negative'."),
+            )]);
+        }
     }
     let tree = reduce(spec, &circuit)?;
     Ok(Topology {
