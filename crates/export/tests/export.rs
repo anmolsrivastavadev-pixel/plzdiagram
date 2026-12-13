@@ -28,7 +28,7 @@ fn svg_matches_golden_and_png_contains_symbols_and_text() {
         include_str!("../../../examples/electrical/series-loop.svg").replace("\r\n", "\n")
     );
     let image = raster(Canvas::default());
-    assert_eq!((image.width(), image.height()), (726, 672));
+    assert_eq!((image.width(), image.height()), (792, 672));
     assert_eq!(image.pixel(0, 0).unwrap().red(), 255);
     // Top wire, then the isolated "470 Ω" label above it.
     assert_eq!(image.pixel(150, 132).unwrap().red(), 0);
@@ -44,9 +44,9 @@ fn svg_matches_golden_and_png_contains_symbols_and_text() {
 #[test]
 fn sizing_letterboxing_and_alpha() {
     for (width, height, scale, expected) in [
-        (Some(363), None, 1.0, (363, 336)),
-        (None, Some(336), 2.0, (726, 672)),
-        (None, None, 2.0, (1452, 1344)),
+        (Some(396), None, 1.0, (396, 336)),
+        (None, Some(336), 2.0, (792, 672)),
+        (None, None, 2.0, (1584, 1344)),
         (Some(500), Some(200), 1.0, (500, 200)),
     ] {
         let image = raster(Canvas {
@@ -62,7 +62,7 @@ fn sizing_letterboxing_and_alpha() {
         if width == Some(500) {
             // A centered drawing leaves transparent space on both sides.
             assert!((0..200).all(|y| image.pixel(100, y).unwrap().alpha() == 0));
-            assert!((0..200).any(|y| image.pixel(195, y).unwrap().alpha() > 0));
+            assert!((0..200).any(|y| image.pixel(185, y).unwrap().alpha() > 0));
         }
     }
     let image = raster(Canvas {
@@ -266,9 +266,9 @@ fn parallel_circuit_exports_share_the_resolved_ladder() {
     let options = ExportOptions::default();
     let bytes = options.export(&diagram, Png).unwrap();
     let image = Pixmap::decode_png(&bytes).unwrap();
-    assert_eq!((image.width(), image.height()), (1002, 432));
+    assert_eq!((image.width(), image.height()), (1272, 432));
     let pdf = options.export(&diagram, Pdf).unwrap();
-    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 751.5 324]"));
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 954 324]"));
     let json = options.export(&diagram, LayoutJson).unwrap();
     assert_eq!(json, serde_json::to_vec(&diagram).unwrap());
     let svg = options.export(&diagram, Svg).unwrap();

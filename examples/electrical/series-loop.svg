@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -44 242 224" width="726" height="672">
-<rect x="-30" y="-44" width="242" height="224" fill="white"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -44 264 224" width="792" height="672">
+<rect x="-30" y="-44" width="264" height="224" fill="white"/>
 <g class="wires" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <polyline points="0,60 0,0 60,0"/>
 <polyline points="100,0 160,0 160,60"/>
@@ -21,12 +21,12 @@
 <polyline points="150,76 150,78.5 152.5,78.5" stroke-width="0.75"/>
 <line x1="153.5" y1="80" x2="150" y2="83.5" stroke-width="0.75"/>
 <polyline points="150,81 150,83.5 152.5,83.5" stroke-width="0.75"/>
-<text x="174" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">Red</text>
+<text x="174" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">D1 Red</text>
 </g>
 <g class="part" data-node="R1" data-type="resistor" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="60" y1="0" x2="68" y2="0"/>
 <line x1="92" y1="0" x2="100" y2="0"/>
 <polygon points="68,-5 92,-5 92,5 68,5"/>
-<text x="80" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">470 Ω</text>
+<text x="80" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">R1 470 Ω</text>
 </g>
 </svg>
