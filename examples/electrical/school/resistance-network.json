@@ -1,0 +1,17 @@
+{
+  "domain": "electrical",
+  "title": "A series resistor feeding two parallel resistors",
+  "nodes": [
+    {"id": "B1", "type": "battery", "label": "6 V", "props": {"voltage_v": 6}},
+    {"id": "R1", "type": "resistor", "label": "100 Ω", "props": {"resistance_ohm": 100}},
+    {"id": "R2", "type": "resistor", "label": "200 Ω", "props": {"resistance_ohm": 200}},
+    {"id": "R3", "type": "resistor", "label": "200 Ω", "props": {"resistance_ohm": 200}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "R1.a"},
+    {"from": "R1.b", "to": "R2.a"},
+    {"from": "R2.b", "to": "B1.negative"},
+    {"from": "R1.b", "to": "R3.a"},
+    {"from": "R3.b", "to": "B1.negative"}
+  ]
+}
