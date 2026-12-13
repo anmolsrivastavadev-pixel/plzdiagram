@@ -77,6 +77,27 @@ cargo run --bin render -- examples/electrical/series-loop.json out.layout.json -
 cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 18
 ```
 
+The electrical renderer draws all eleven catalog symbols. Use one battery
+and two-pin parts in series or parallel. An optional ground connects directly
+to the battery’s negative pin. Labels use the part ID and display text or a
+value from the part properties. SVG includes a title and circuit description.
+
+The canvas fits the drawing with a 20-unit margin. Use `--padding` to adjust
+it. Dark backgrounds select light wires, symbols and text automatically.
+Use `Canvas::dark()` in Rust or try the following command.
+
+```sh
+cargo run --locked --bin render -- examples/electrical/meters.json meters-dark.svg --background '#111827'
+```
+
+| Example | Input | Vector | Raster |
+| --- | --- | --- | --- |
+| Series loop | [JSON](examples/electrical/series-loop.json) | [SVG](examples/electrical/series-loop.svg) | [PNG](examples/electrical/series-loop.png) |
+| Parallel LEDs | [JSON](examples/electrical/parallel.json) | [SVG](examples/electrical/parallel.svg) | [PNG](examples/electrical/parallel.png) |
+| Nested branches | [JSON](examples/electrical/nested-parallel.json) | [SVG](examples/electrical/nested-parallel.svg) | [PNG](examples/electrical/nested-parallel.png) |
+| Ammeter and voltmeter | [JSON](examples/electrical/meters.json) | [SVG](examples/electrical/meters.svg) | [PNG](examples/electrical/meters.png) |
+| Switch and lamp | [JSON](examples/electrical/switch-lamp.json) | [SVG](examples/electrical/switch-lamp.svg) | [PNG](examples/electrical/switch-lamp.png) |
+
 See the [export guide](crates/export/README.md) for Rust usage, options,
 limits and generated examples.
 

@@ -843,7 +843,8 @@ impl Sheet<'_> {
     ) {
         match tree {
             &Tree::Part(node, entry) => {
-                let [arrive, leave] = self.put((node, entry), TRAVEL[2], [x, top + SLOT / 2.0]);
+                let [arrive, leave] =
+                    self.put((node, entry), TRAVEL[2], [x, snap((top + bottom) / 2.0)]);
                 pins.insert((node, entry), (arrive, [x, top]));
                 pins.insert((node, 1 - entry), (leave, [x, bottom]));
             }

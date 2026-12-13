@@ -126,7 +126,10 @@ fn parallel_pair_nested_in_a_series_chain_inside_a_parallel_block() {
         "R1, LEDs, R3 top to bottom"
     );
     assert_eq!(d1.min[1], d2.min[1]);
-    assert_eq!(r1.min[1], r2.min[1], "the chain and R2 are side by side");
+    assert_eq!(
+        d1.min[1], r2.min[1],
+        "the shorter rung is centred between the rails"
+    );
 }
 
 #[test]
