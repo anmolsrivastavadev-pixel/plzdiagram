@@ -49,6 +49,12 @@ dialog button{background:var(--accent);color:white;border:none;border-radius:6px
 @OTHER@</footer>
 <dialog aria-labelledby="detail"><div><strong id="detail"></strong><form method="dialog"><button>Close</button></form></div></dialog>
 <script>
+// Keep the source downloads usable when this page is copied on its own.
+for (const link of document.querySelectorAll('a[data-source]')) {
+  const source = JSON.stringify(JSON.parse(link.dataset.source), null, 2);
+  link.download = link.getAttribute('href').split('/').pop();
+  link.href = URL.createObjectURL(new Blob([source], {type:'application/json'}));
+}
 const search=document.querySelector('input'), cards=[...document.querySelectorAll('article')];
 const dialog=document.querySelector('dialog');
 search.addEventListener('input',()=>{
