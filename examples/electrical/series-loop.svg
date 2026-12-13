@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-30 -44 264 224" width="792" height="672">
-<title>LED with a current-limiting resistor</title>
+<title>Electrical circuit with battery, resistor and LED</title>
 <desc>The circuit runs from the positive terminal of battery B1 (9 V) through resistor R1 470 Ω, then LED D1 Red to the negative terminal.</desc>
 <rect x="-30" y="-44" width="264" height="224" fill="white"/>
 <g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
