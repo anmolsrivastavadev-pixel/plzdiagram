@@ -678,7 +678,13 @@ impl Sheet<'_> {
     ) {
         match tree {
             &Tree::Part(node, entry) => {
-                let [arrive, leave] = self.put((node, entry), TRAVEL[2], [x, top + SLOT / 2.0]);
+                // Center voltage probes on the span between their two taps.
+                let y = if self.spec.nodes[node].kind == "voltmeter" {
+                    snap((top + bottom) / 2.0)
+                } else {
+                    top + SLOT / 2.0
+                };
+                let [arrive, leave] = self.put((node, entry), TRAVEL[2], [x, y]);
                 pins.insert((node, entry), (arrive, [x, top]));
                 pins.insert((node, 1 - entry), (leave, [x, bottom]));
             }
@@ -695,8 +701,14 @@ impl Sheet<'_> {
                 }
             }
             Tree::Parallel(items) => {
+                // Keep the measured path nearest the source and place
+                // probes outside it, even if listed first in the spec.
+                let mut rungs: Vec<_> = items.iter().collect();
+                rungs.sort_by_key(|item| {
+                    matches!(item, Tree::Part(i, _) if self.spec.nodes[*i].kind == "voltmeter")
+                });
                 let mut axis = x;
-                for item in items {
+                for item in rungs {
                     self.upright(pins, item, axis, [top, bottom]);
                     axis += item.rung_width(self.spec);
                 }
