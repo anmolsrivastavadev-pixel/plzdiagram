@@ -21,6 +21,8 @@ const HINT: &str = "Only series-parallel circuits are supported for now: one bat
 /// Direction of travel on each side, clockwise: left (going up), top, right, bottom.
 const TRAVEL: [Point; 4] = [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]];
 
+mod grounds;
+
 type Point = [f64; 2];
 /// A pin as (node index, catalog port index or anonymous box end).
 type Pin = (usize, usize);
@@ -175,7 +177,7 @@ pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
     }
     let circuit = connect(spec)?;
     let tree = reduce(spec, &circuit)?;
-    Ok(place(spec, &circuit, &tree))
+    Ok(grounds::place_with_references(spec, circuit, &tree))
 }
 
 fn unsupported(path: String, message: String, fix: &str) -> Issue {
@@ -209,6 +211,7 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
                     hint,
                 });
             }
+            Some(1) if kind == "ground" => {}
             Some(2) if kind != SOURCE || batteries.is_empty() => {}
             Some(2) => {
                 let message = format!(
@@ -354,6 +357,21 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
     let mut issues = Vec::new();
     let mut links = Vec::new();
     for (i, node) in spec.nodes.iter().enumerate() {
+        // Ground is a single reference tap, not a load in the circuit.
+        if node.kind == "ground" {
+            if circuit.net((i, 0)) != neg {
+                let source = &spec.nodes[battery].id;
+                issues.push(unsupported(
+                    format!("/nodes/{i}"),
+                    format!("Ground '{}' is off the return net.", node.id),
+                    &format!(
+                        "Connect '{}.gnd' to '{source}.negative' or another pin on that net.",
+                        node.id
+                    ),
+                ));
+            }
+            continue;
+        }
         let [a, b] = ends(i);
         if a != b {
             links.extend((i != battery).then_some(([a, b], Tree::Part(i, 0))));
@@ -367,7 +385,7 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
         return Err(issues);
     }
     // Every pin is wired, so N wires for N two-pin parts means exactly one wire per pin.
-    if circuit.wires.len() == spec.nodes.len() {
+    if circuit.wires.len() == spec.nodes.len() && links.len() + 1 == spec.nodes.len() {
         let mut peer = vec![(0, 0); 2 * spec.nodes.len()];
         for &[a, b] in &circuit.wires {
             peer[2 * a.0 + a.1] = b;
