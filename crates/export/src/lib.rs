@@ -9,7 +9,7 @@ use std::{
 pub use plzdiagram_core::{ExportFormat, Exporter};
 use plzdiagram_core::{Issue, ResolvedLayout};
 use plzdiagram_domains::electrical;
-pub use plzdiagram_domains::svg::Canvas;
+pub use plzdiagram_domains::{electrical::svg::DrawingOptions, svg::Canvas};
 use resvg::{tiny_skia, usvg};
 use same_file::Handle;
 
@@ -68,11 +68,23 @@ impl Exporter for ExportOptions {
         layout: &ResolvedLayout,
         format: ExportFormat,
     ) -> Result<Vec<u8>, ExportError> {
+        self.export_with_options(layout, format, DrawingOptions::default())
+    }
+}
+
+impl ExportOptions {
+    /// Apply presentation settings to SVG, PNG or PDF without changing the spec.
+    pub fn export_with_options(
+        &self,
+        layout: &ResolvedLayout,
+        format: ExportFormat,
+        options: DrawingOptions<'_>,
+    ) -> Result<Vec<u8>, ExportError> {
         if format != ExportFormat::Pdf && self.pdf_margin != 0.0 {
             return Err(ExportError::Options("use --margin only with PDF".into()));
         }
         if format == ExportFormat::LayoutJson {
-            if self.canvas != Canvas::default() {
+            if self.canvas != Canvas::default() || options != DrawingOptions::default() {
                 return Err(ExportError::Options(
                     "layout JSON preserves geometry. Remove drawing options.".into(),
                 ));
@@ -98,14 +110,19 @@ impl Exporter for ExportOptions {
                 hint: "Export resolved JSON or select the electrical domain.".into(),
             }));
         }
-        let svg = electrical::svg::draw(layout, &self.canvas, self.pdf_margin * 96.0 / 72.0)
-            .map_err(|issue| {
-                if issue.code == "invalid_option" {
-                    ExportError::Options(format!("{}: {}", issue.path, issue.hint))
-                } else {
-                    ExportError::Diagram(issue)
-                }
-            })?;
+        let svg = electrical::svg::draw_with_options(
+            layout,
+            &self.canvas,
+            self.pdf_margin * 96.0 / 72.0,
+            options,
+        )
+        .map_err(|issue| {
+            if issue.code == "invalid_option" {
+                ExportError::Options(format!("{}: {}", issue.path, issue.hint))
+            } else {
+                ExportError::Diagram(issue)
+            }
+        })?;
         if format == ExportFormat::Svg {
             return Ok(svg.into_bytes());
         }
