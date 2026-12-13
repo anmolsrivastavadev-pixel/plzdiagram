@@ -34,8 +34,8 @@ and retries outside the project.
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references and electrical pins, properties and meter wiring.
 The desktop project builds a minimal window. The Rust core can lay out electrical
-series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. Python and the
-desktop app do not expose rendering yet. Other layouts, additional domain rules, viewer
+series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
+diagrams and renders SVG through the same Rust code; the desktop app does not render yet. Other layouts, additional domain rules, viewer
 drawing and inspection are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
@@ -46,7 +46,7 @@ are hand-written interface examples.
 | [Rust core](crates/core/src) | Input and layout types, common validation, domain and export interfaces |
 | [Built-in domains](crates/domains/src) | Electrical catalog, validation, schema generation, layout and SVG drawing |
 | [Export](crates/export) | Rust `render` command, encoders and file output |
-| [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plzdiagram` command in one wheel |
+| [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plz` and `plzdiagram` commands in one wheel |
 | [Desktop app](apps/desktop) | Tauri 2 shell, TypeScript viewer interfaces and Vite build |
 | [Schemas](schemas) | Generated JSON Schema contracts for agents and external consumers |
 
@@ -119,10 +119,9 @@ from plzdiagram import validate
 issues = validate(Path("examples/hello.json").read_text(encoding="utf-8"))
 ```
 
-The CLI writes a JSON list of issues to standard output. Each issue has a
-code, a JSON Pointer path, a message, and a repair hint. Exit code 0 means no issues, 1
-means validation found problems, and 2 means the input could not be read or
-parsed.
+`plz validate` and `plzdiagram validate` write a JSON list of issues to
+standard output. Each issue has a code, a JSON Pointer path, a message, and
+a repair hint.
 
 An edge endpoint can name a whole node or one of its ports. In the
 `electrical` domain, `battery` has `positive` and `negative`, `resistor`
@@ -134,8 +133,100 @@ accept nonempty port names.
 
 **Migration** — `validate(json_text)` replaces the prototype `Diagram` and
 Pydantic model imports. Unknown fields outside `props` are rejected. The old
-catalog loader, unimplemented `render` command, optional engines, and MCP
+catalog loader, optional engines, and MCP
 placeholder have been removed.
+
+### CLI command flowchart
+
+After `uv sync`, activate the virtual environment or prefix each command with
+`uv run`. Run `plz --help` for an overview or `plz COMMAND --help` for details.
+
+```mermaid
+flowchart TD
+    entry["plz"] --> manage["Manage diagrams"]
+    manage --> new["new NAME [--domain DOMAIN | --from SPEC]"]
+    manage --> select["use NAME"]
+    manage --> list["list"]
+    new --> active["Active diagram"]
+    select --> active
+    list --> names["Names with * beside the active one"]
+    entry --> target["-d NAME or --diagram NAME"]
+    active --> work{"Choose a command"}
+    target --> work
+    work --> add["add ID TYPE [--label TEXT] [--props JSON]"]
+    work --> wire["connect FROM TO [--label TEXT]"]
+    work --> show["show"]
+    show --> json["JSON spec on stdout"]
+    add --> save["Rust validates before saving"]
+    wire --> save
+    work --> check["validate"]
+    work --> draw["render [-o FILE]"]
+    entry --> help["[COMMAND] -h or --help"]
+    entry --> direct["Supply a complete spec"]
+    direct --> validate["validate SPEC"]
+    direct --> render["[render] SPEC [-o FILE]"]
+    check --> issues["JSON issue list on stdout"]
+    validate --> issues
+    draw --> svg["Rust layout and SVG export"]
+    render --> svg
+    svg --> out["SVG on stdout or in FILE (-o or --output)"]
+    svg -->|Invalid diagram| issues
+    save -->|Invalid edit| issues
+```
+
+`SPEC` means a JSON file path, a quoted JSON object, or `-` to read UTF-8 JSON
+from stdin. `-o` and `--output` are equivalent. Use `-h` or `--help` with any
+command. Only the electrical series-loop processor can render SVG today.
+
+#### Build a circuit in short steps
+
+```sh
+plz new lamp
+plz add B battery --label "9 V" --props '{"voltage_v":9}'
+plz add R resistor --label "470 Ω" --props '{"resistance_ohm":470}'
+plz add D led --label "Red"
+plz connect B.positive R.a
+plz connect R.b D.anode
+plz connect D.cathode B.negative
+plz validate
+plz render -o lamp.svg
+```
+
+A new diagram defaults to `electrical`. Each edit checks the spec before
+saving. You can leave a circuit unfinished between commands. Rendering
+checks that the wiring forms a supported circuit.
+
+```sh
+plz new second --from examples/electrical/series-loop.json
+plz list
+plz -d lamp show > lamp.json
+plz use lamp
+plz --diagram second render --output second.svg
+```
+
+The current directory's `.plz/diagrams.db` holds the diagrams and selection
+between runs. `new` creates and selects a fresh name. `use` switches to an
+existing name. In separate terminals, pass `-d NAME` before a command to
+work on a specific diagram without changing the selection. Use `show` to
+export the JSON for sharing or version control.
+
+#### Send a whole diagram in one process
+
+```sh
+plz examples/electrical/series-loop.json -o loop.svg
+plz validate '{"domain":"electrical","nodes":[]}'
+plz - -o loop.svg < examples/electrical/series-loop.json
+```
+
+For large agent requests, pipe one complete spec to `plz -` or `plz validate -`
+to avoid shell argument limits. These commands pass the input bytes directly
+to Rust and skip workspace storage. Use `plz new NAME --from -` to keep an
+editable copy instead.
+
+On success, render writes SVG and validate prints `[]` (exit 0). Processor
+issues go to stdout as JSON (exit 1). Malformed input, command errors and
+I/O failures go to stderr (exit 2). Use `-o FILE` to keep diagnostics out of
+the SVG file. A rejected edit leaves the saved diagram unchanged.
 
 ### Desktop
 
