@@ -288,3 +288,20 @@ fn dark_and_transparent_circuits_use_current_color() {
     assert!(!svg.contains(" color="));
     assert_eq!(Canvas::light(), Canvas::default());
 }
+
+#[test]
+fn caption_options_apply_to_drawing_formats_only() {
+    let options = plzdiagram_export::DrawingOptions {
+        caption: Some("Series loop"),
+        ..Default::default()
+    };
+    let export = |format| ExportOptions::default().export_with_options(&example(), format, options);
+    assert!(
+        String::from_utf8(export(Svg).unwrap())
+            .unwrap()
+            .contains(">Series loop</text>")
+    );
+    assert!(Pixmap::decode_png(&export(Png).unwrap()).unwrap().height() > 672);
+    assert!(export(Pdf).unwrap().starts_with(b"%PDF"));
+    assert!(export(LayoutJson).is_err());
+}
