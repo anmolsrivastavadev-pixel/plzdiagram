@@ -345,3 +345,52 @@ fn caption_options_apply_to_drawing_formats_only() {
     assert!(export(Pdf).unwrap().starts_with(b"%PDF"));
     assert!(export(LayoutJson).is_err());
 }
+
+#[test]
+fn contrast_and_text_size_are_independent() {
+    use plzdiagram_export::DrawingOptions;
+    for dark in [false, true] {
+        let canvas = if dark {
+            Canvas::dark()
+        } else {
+            Canvas::light()
+        };
+        let export = ExportOptions {
+            canvas,
+            ..Default::default()
+        };
+        for high_contrast in [false, true] {
+            for large_text in [false, true] {
+                let options = DrawingOptions {
+                    high_contrast,
+                    large_text,
+                    ..Default::default()
+                };
+                let draw = |format| {
+                    export
+                        .export_with_options(&example(), format, options)
+                        .unwrap()
+                };
+                let svg = String::from_utf8(draw(Svg)).unwrap();
+                assert_eq!(svg.contains(r#"stroke-width="2.25""#), high_contrast);
+                assert_eq!(svg.contains(r#"font-size="14""#), large_text);
+                let image = Pixmap::decode_png(&draw(Png)).unwrap();
+                let background = image.pixel(0, 0).unwrap().red();
+                assert_eq!(
+                    background,
+                    if dark {
+                        if high_contrast { 0 } else { 17 }
+                    } else {
+                        255
+                    }
+                );
+                assert!(
+                    image
+                        .pixels()
+                        .iter()
+                        .any(|p| p.red().abs_diff(background) > 220)
+                );
+            }
+        }
+    }
+}

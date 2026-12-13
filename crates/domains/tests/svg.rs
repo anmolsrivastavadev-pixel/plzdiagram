@@ -292,6 +292,7 @@ fn captions_are_optional_escaped_and_inside_the_canvas() {
     let image = render(DrawingOptions {
         show_title: true,
         caption: Some("A < B & C"),
+        ..Default::default()
     })
     .unwrap();
     assert!(image.contains("A &lt; B &amp; C"));
