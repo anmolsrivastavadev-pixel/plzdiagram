@@ -305,6 +305,25 @@ fn symbol(kind: &str, placement: &Placement<Point>, bounds: &mut Bounds) -> Vec<
             vec![line(3.0, -5.0, 3.0, 5.0).replace("/>", r#" stroke-width="3"/>"#)],
         ]
         .concat(),
+        // Equal plates distinguish a non-polarised capacitor from a battery.
+        "capacitor" => [
+            leads(-3.0, 3.0),
+            [line(-3.0, -9.0, -3.0, 9.0), line(3.0, -9.0, 3.0, 9.0)],
+        ]
+        .concat(),
+        "inductor" => {
+            // Four semicircles. Keep the coil facing up or left if pins swap.
+            let sweep = u8::from(u[0] > 0.0 || u[1] < 0.0);
+            let [x, y] = at(-12.0, 0.0).map(num);
+            let mut path = format!("M{x} {y}");
+            for t in [-6.0, 0.0, 6.0, 12.0] {
+                let [x, y] = at(t, 0.0).map(num);
+                write!(path, " A3 3 0 0 {sweep} {x} {y}").unwrap();
+            }
+            let mut shapes = leads(-12.0, 12.0).to_vec();
+            shapes.push(format!(r#"<path d="{path}"/>"#));
+            shapes
+        }
         "resistor" => [
             leads(-12.0, 12.0).to_vec(),
             vec![shape(

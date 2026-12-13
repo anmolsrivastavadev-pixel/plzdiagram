@@ -1,0 +1,44 @@
+{
+  "domain": "electrical",
+  "title": "Two capacitors in series",
+  "nodes": [
+    {
+      "id": "B1",
+      "type": "battery",
+      "label": "9 V",
+      "props": {
+        "voltage_v": 9
+      }
+    },
+    {
+      "id": "C1",
+      "type": "capacitor",
+      "label": "C1 100 nF",
+      "props": {
+        "capacitance_f": 1e-07
+      }
+    },
+    {
+      "id": "C2",
+      "type": "capacitor",
+      "label": "C2 100 nF",
+      "props": {
+        "capacitance_f": 1e-07
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "B1.positive",
+      "to": "C1.a"
+    },
+    {
+      "from": "C1.b",
+      "to": "C2.b"
+    },
+    {
+      "from": "C2.a",
+      "to": "B1.negative"
+    }
+  ]
+}
