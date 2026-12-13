@@ -1,0 +1,10 @@
+electrical/school/branch-currents.json 0eac28143eda8612 f59273907f75c371
+electrical/school/capacitors-parallel.json a61fc150fdc683d8 8c5fea34132e0ab7
+electrical/school/diode-bias.json fc623f3ad4a8d21b 05809bb7c5312129
+electrical/school/inductor-current.json bec1479180d1588c 9af7893614c8b9a9
+electrical/school/lamp-voltage.json a773fda92b90a386 da48f44babac86c5
+electrical/school/lamps-parallel.json d8238124ba2ece01 5302a766cfbeea4b
+electrical/school/lamps-series.json bcdafda7d8009654 0490998a60fd0b57
+electrical/school/resistance-network.json e62c076afb4c7c22 716e706e5a9d6faf
+electrical/school/switches-parallel.json 6b80c77dd951e1df 86ec664842d33ba2
+electrical/school/switches-series.json 160a3a757ee54a69 f91fc8755e97a0bf
