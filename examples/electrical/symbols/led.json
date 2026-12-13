@@ -1,0 +1,16 @@
+{
+  "domain": "electrical",
+  "title": "Two LEDs in series with a resistor",
+  "nodes": [
+    {"id": "B1", "type": "battery", "label": "9 V", "props": {"voltage_v": 9}},
+    {"id": "D1", "type": "led"},
+    {"id": "D2", "type": "led"},
+    {"id": "R1", "type": "resistor", "label": "R1 470 Ω", "props": {"resistance_ohm": 470}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "D1.anode"},
+    {"from": "D1.cathode", "to": "D2.anode"},
+    {"from": "D2.cathode", "to": "R1.a"},
+    {"from": "R1.b", "to": "B1.negative"}
+  ]
+}

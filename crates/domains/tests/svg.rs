@@ -114,7 +114,7 @@ fn xml_character_checks_cover_attributes_and_unicode_labels() {
 fn symbol_goldens() {
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/electrical/symbols");
-    for kind in ["capacitor", "inductor", "switch", "lamp"] {
+    for kind in ["capacitor", "inductor", "switch", "lamp", "diode", "led"] {
         let json = fs::read(root.join(format!("{kind}.json"))).unwrap();
         let spec = serde_json::from_slice(&json).unwrap();
         let actual = svg(&layout(&spec).unwrap());
@@ -162,4 +162,30 @@ fn a_switch_without_a_state_defaults_to_open() {
         .props
         .insert("state".into(), serde_json::json!("closed"));
     assert_ne!(svg(&layout(&spec).unwrap()), original);
+}
+
+#[test]
+fn a_diode_has_the_led_body_without_light_arrows() {
+    let mut scene = example();
+    let body = |image: String| {
+        let (_, after) = image.split_once(r#"data-node="D1""#).unwrap();
+        after
+            .split_once("</g>")
+            .unwrap()
+            .0
+            .lines()
+            .skip(1)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let led = body(svg(&scene));
+    scene.spec.nodes[2].kind = "diode".into();
+    let diode = body(svg(&scene));
+    assert!(diode.contains("<polygon "));
+    assert_eq!(led.matches("<polyline ").count(), 2);
+    assert_eq!(diode.matches("<polyline ").count(), 0);
+    assert_eq!(
+        led.lines().take(4).collect::<Vec<_>>(),
+        diode.lines().take(4).collect::<Vec<_>>()
+    );
 }
