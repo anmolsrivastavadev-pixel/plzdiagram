@@ -254,6 +254,24 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, padding:
     )
 }
 
+/// Ground symbols hang from a single pin, with the wire entering from above.
+fn ground([x, y]: Point, variant: Option<&str>, bounds: &mut Bounds) -> Vec<String> {
+    let mut line = |x1: f64, y1: f64, x2: f64, y2: f64| {
+        let [a, b] = [[x + x1, y + y1], [x + x2, y + y2]];
+        bounds.add(a);
+        bounds.add(b);
+        let [[x1, y1], [x2, y2]] = [a, b].map(|p| p.map(num));
+        format!(r#"<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"/>"#)
+    };
+    let mut shapes = vec![line(0.0, 0.0, 0.0, 16.0), line(-9.0, 16.0, 9.0, 16.0)];
+    match variant {
+        Some("signal") => shapes.extend([line(-9.0, 16.0, 0.0, 26.0), line(0.0, 26.0, 9.0, 16.0)]),
+        Some("chassis") => shapes.extend([-5.0, 2.0, 9.0].map(|a| line(a, 16.0, a - 4.0, 23.0))),
+        _ => shapes.extend([line(-6.0, 20.0, 6.0, 20.0), line(-3.0, 24.0, 3.0, 24.0)]),
+    }
+    shapes
+}
+
 /// Shapes for one part, drawn along the line from its first catalog pin to its second.
 fn symbol(
     node: Option<&plzdiagram_core::Node>,
@@ -263,6 +281,15 @@ fn symbol(
     let plain = || vec![rect(placement.min, placement.max)];
     let Some(node) = node else { return plain() };
     let kind = node.kind.as_str();
+    if kind == "ground"
+        && let Some(&pin) = placement.ports.get("gnd")
+    {
+        return ground(
+            pin,
+            node.props.get("symbol").and_then(|v| v.as_str()),
+            bounds,
+        );
+    }
     let part = CATALOG.iter().find(|part| part.kind == kind);
     let pins = part.and_then(|part| {
         let pin = |i: usize| placement.ports.get(part.ports.get(i)?).copied();
@@ -308,6 +335,18 @@ fn symbol(
         format!(r#"<circle cx="{x}" cy="{y}" r="{r}"/>"#)
     };
     match kind {
+        "ammeter" | "voltmeter" => {
+            let mut shapes = leads(-10.0, 10.0).to_vec();
+            let [x, y] = center.map(num);
+            let letter = if kind == "ammeter" { "A" } else { "V" };
+            shapes.push(circle(0.0, 10.0));
+            // Keep the letter upright even when the leads run vertically.
+            shapes.push(format!(
+                "<text x=\"{x}\" y=\"{y}\" text-anchor=\"middle\" dominant-baseline=\"middle\" \
+                 font-family=\"sans-serif\" font-size=\"12\" fill=\"black\" stroke=\"none\">{letter}</text>"
+            ));
+            shapes
+        }
         "switch" => {
             let mut shapes = leads(-10.0, 10.0).to_vec();
             // Pivot on the first contact. An unspecified switch is normally open.
