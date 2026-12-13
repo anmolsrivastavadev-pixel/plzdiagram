@@ -9,3 +9,7 @@ publish.workspace = true
 plzdiagram-core.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
+
+[[bench]]
+name = "layout_50"
+harness = false

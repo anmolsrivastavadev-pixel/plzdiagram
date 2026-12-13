@@ -1,0 +1,17 @@
+{
+  "domain": "electrical",
+  "title": "Measuring the potential difference across a lamp",
+  "nodes": [
+    {"id": "B1", "type": "battery", "label": "6 V", "props": {"voltage_v": 6}},
+    {"id": "S1", "type": "switch", "label": "closed", "props": {"state": "closed"}},
+    {"id": "L1", "type": "lamp", "label": "6 V", "props": {"voltage_v": 6}},
+    {"id": "V1", "type": "voltmeter", "label": "10 V range", "props": {"range_v": 10, "across": ["L1"]}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "S1.a"},
+    {"from": "S1.b", "to": "L1.a"},
+    {"from": "L1.b", "to": "B1.negative"},
+    {"from": "S1.b", "to": "V1.positive"},
+    {"from": "V1.negative", "to": "B1.negative"}
+  ]
+}

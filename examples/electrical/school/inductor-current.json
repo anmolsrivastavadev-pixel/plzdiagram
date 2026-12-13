@@ -1,0 +1,18 @@
+{
+  "domain": "electrical",
+  "title": "Current rise in a switched resistor and inductor circuit",
+  "nodes": [
+    {"id": "B1", "type": "battery", "label": "3 V", "props": {"voltage_v": 3}},
+    {"id": "S1", "type": "switch", "label": "closed", "props": {"state": "closed"}},
+    {"id": "R1", "type": "resistor", "label": "100 Ω", "props": {"resistance_ohm": 100}},
+    {"id": "L1", "type": "inductor", "label": "100 mH", "props": {"inductance_h": 0.1}},
+    {"id": "A1", "type": "ammeter", "label": "100 mA range", "props": {"range_a": 0.1}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "S1.a"},
+    {"from": "S1.b", "to": "R1.a"},
+    {"from": "R1.b", "to": "L1.a"},
+    {"from": "L1.b", "to": "A1.positive"},
+    {"from": "A1.negative", "to": "B1.negative"}
+  ]
+}

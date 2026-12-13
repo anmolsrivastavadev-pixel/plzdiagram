@@ -1,0 +1,17 @@
+{
+  "domain": "electrical",
+  "title": "Charging two capacitors in parallel through a resistor",
+  "nodes": [
+    {"id": "B1", "type": "battery", "label": "9 V", "props": {"voltage_v": 9}},
+    {"id": "R1", "type": "resistor", "label": "1000 Ω", "props": {"resistance_ohm": 1000}},
+    {"id": "C1", "type": "capacitor", "label": "47 µF", "props": {"capacitance_f": 4.7e-05}},
+    {"id": "C2", "type": "capacitor", "label": "100 µF", "props": {"capacitance_f": 0.0001}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "R1.a"},
+    {"from": "R1.b", "to": "C1.a"},
+    {"from": "C1.b", "to": "B1.negative"},
+    {"from": "R1.b", "to": "C2.a"},
+    {"from": "C2.b", "to": "B1.negative"}
+  ]
+}
