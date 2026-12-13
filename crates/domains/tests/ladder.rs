@@ -195,3 +195,46 @@ fn nested_rungs_reserve_space_for_ids_and_battery_labels() {
     assert!(scene.nodes["long_resistor_name"].max[0] + 184.0 < scene.nodes["X"].min[0]);
     assert!(scene.nodes["X"].max[0] < scene.nodes["Y"].min[0]);
 }
+
+#[test]
+fn return_parts_run_right_to_left_after_parallel_rungs() {
+    let scene = check(&circuit(
+        "B:battery R1:resistor R2:resistor D:led R3:resistor",
+        "B.positive-R1.a B.positive-R2.a R1.b-D.anode R2.b-D.anode D.cathode-R3.b R3.a-B.negative",
+    ));
+    let [d, r] = ["D", "R3"].map(|id| &scene.nodes[id]);
+    let bottom = r.ports["a"][1];
+    assert_eq!(scene.routes.last().unwrap()[1], [0.0, bottom]);
+    for (id, route) in [("R1", &scene.routes[2]), ("R2", &scene.routes[3])] {
+        let rung = &scene.nodes[id];
+        assert!(rung.min[0] > d.max[0]);
+        assert!(rung.max[1] < bottom);
+        assert_eq!(route[1], [rung.ports["b"][0], bottom]);
+    }
+    let pins = [
+        d.ports["anode"],
+        d.ports["cathode"],
+        r.ports["b"],
+        r.ports["a"],
+    ];
+    assert!(pins.iter().all(|p| p[1] == bottom));
+    assert!(pins.windows(2).all(|pair| pair[0][0] > pair[1][0]));
+}
+
+#[test]
+fn only_the_outer_series_parts_move_to_the_rails() {
+    let mut spec = circuit(
+        "B:battery T:resistor A:resistor C:resistor M:resistor D:resistor E:resistor R:resistor",
+        "B.positive-T.a T.b-A.a T.b-C.a A.b-M.a C.b-M.a M.b-D.a M.b-E.a D.b-R.a E.b-R.a R.b-B.negative",
+    );
+    spec.nodes.last_mut().unwrap().label = Some("Return resistor with a long label".into());
+    let scene = check(&spec);
+    let [top, first, middle, last, bottom] = ["T", "A", "M", "D", "R"].map(|id| &scene.nodes[id]);
+    assert!(top.max[1] < first.min[1]);
+    assert!(first.max[1] < middle.min[1] && middle.max[1] < last.min[1]);
+    assert!(last.max[1] < bottom.min[1]);
+    assert_eq!(middle.ports["a"][0], middle.ports["b"][0]);
+    assert!(bottom.ports["a"][0] > bottom.ports["b"][0]);
+    let center = (bottom.min[0] + bottom.max[0]) / 2.0;
+    assert!(center + 165.0 < last.min[0]);
+}
