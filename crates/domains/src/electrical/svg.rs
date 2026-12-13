@@ -359,15 +359,19 @@ fn symbol(
             )],
         ]
         .concat(),
-        // Triangle from anode to cathode, bar at the cathode, light arrows pointing out.
-        "led" => [
-            leads(-6.0, 6.0).to_vec(),
-            vec![shape("polygon", &[(-6.0, -6.0), (6.0, 0.0), (-6.0, 6.0)])],
-            vec![line(6.0, -6.0, 6.0, 6.0)],
-            arrow(-5.0).to_vec(),
-            arrow(0.0).to_vec(),
-        ]
-        .concat(),
+        // Both point from anode to cathode. Only the LED emits light.
+        "diode" | "led" => {
+            let mut shapes = leads(-6.0, 6.0).to_vec();
+            shapes.extend([
+                shape("polygon", &[(-6.0, -6.0), (6.0, 0.0), (-6.0, 6.0)]),
+                line(6.0, -6.0, 6.0, 6.0),
+            ]);
+            if kind == "led" {
+                shapes.extend(arrow(-5.0));
+                shapes.extend(arrow(0.0));
+            }
+            shapes
+        }
         _ => plain(),
     }
 }
