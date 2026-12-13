@@ -49,6 +49,70 @@ fn points(points: &[Point]) -> String {
     pairs.join(" ")
 }
 
+/// Count distinct wire directions at each route vertex. A crossing with no
+/// vertex on either wire is not a connection.
+fn junctions(routes: &[Vec<Point>]) -> Vec<Point> {
+    struct Vertex {
+        at: Point,
+        reach: Point,
+        directions: u8,
+    }
+
+    // Record how far the wire continues right and down from each vertex.
+    let mut vertices = Vec::new();
+    for route in routes {
+        for pair in route.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            if a == b || (a[0] != b[0] && a[1] != b[1]) {
+                continue;
+            }
+            let (start, end) = if a < b { (a, b) } else { (b, a) };
+            vertices.push(Vertex {
+                at: start,
+                reach: end,
+                directions: 0,
+            });
+            vertices.push(Vertex {
+                at: end,
+                reach: end,
+                directions: 0,
+            });
+        }
+    }
+    vertices.sort_unstable_by(|a, b| a.at.partial_cmp(&b.at).unwrap());
+    vertices.dedup_by(|later, first| {
+        if later.at != first.at {
+            return false;
+        }
+        for axis in 0..2 {
+            first.reach[axis] = first.reach[axis].max(later.reach[axis]);
+        }
+        true
+    });
+
+    // Sweep columns then rows. The furthest endpoint includes any rail
+    // passing through a vertex, even if several routes trace that rail.
+    for axis in [1, 0] {
+        if axis == 0 {
+            vertices.sort_by(|a, b| a.at[1].partial_cmp(&b.at[1]).unwrap());
+        }
+        for line in vertices.chunk_by_mut(|a, b| a.at[1 - axis] == b.at[1 - axis]) {
+            let mut end = f64::NEG_INFINITY;
+            for vertex in line {
+                let pos = vertex.at[axis];
+                vertex.directions += u8::from(end >= pos);
+                end = end.max(vertex.reach[axis]);
+                vertex.directions += u8::from(end > pos);
+            }
+        }
+    }
+    vertices
+        .into_iter()
+        .filter(|v| v.directions >= 3)
+        .map(|v| v.at)
+        .collect()
+}
+
 fn check_xml(text: &str, path: String) -> Result<(), Issue> {
     if let Some(c) = text.chars().find(|&c| !matches!(c, '\t' | '\n' | '\r' | ' '..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..='\u{10ffff}')) {
         return Err(Issue {
@@ -126,6 +190,20 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
         writeln!(body, r#"<polyline points="{}"/>"#, points(route)).unwrap();
     }
     body.push_str("</g>\n");
+
+    const RADIUS: f64 = 2.5;
+    // Keep the wire framing unless a dot would extend beyond the padding.
+    let extra = (RADIUS - canvas.padding).max(0.0);
+    for [x, y] in junctions(&scene.routes) {
+        bounds.add([x - extra, y - extra]);
+        bounds.add([x + extra, y + extra]);
+        let [x, y] = [x, y].map(num);
+        writeln!(
+            body,
+            r#"<circle cx="{x}" cy="{y}" r="{RADIUS}" fill="black"/>"#
+        )
+        .unwrap();
+    }
 
     for (id, placement) in &scene.nodes {
         let node = layout.spec.nodes.iter().find(|node| &node.id == id);
@@ -245,5 +323,30 @@ fn symbol(kind: &str, placement: &Placement<Point>, bounds: &mut Bounds) -> Vec<
         ]
         .concat(),
         _ => plain(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::junctions;
+
+    #[test]
+    fn branches_on_an_overlapping_rail_get_one_dot_each() {
+        let routes = [
+            vec![[0., 0.], [10., 0.], [10., 5.]],
+            vec![[20., 5.], [20., 0.], [0., 0.]],
+            vec![[30., 0.], [0., 0.]],
+            vec![[10., 0.], [10., 5.]],
+        ];
+        assert_eq!(junctions(&routes), [[10., 0.], [20., 0.]]);
+    }
+
+    #[test]
+    fn four_way_connection_requires_a_vertex() {
+        let horizontal = vec![[-5., 0.], [5., 0.]];
+        let mut vertical = vec![[0., 5.], [0., -5.]];
+        assert!(junctions(&[horizontal.clone(), vertical.clone()]).is_empty());
+        vertical.insert(1, [0., 0.]);
+        assert_eq!(junctions(&[horizontal, vertical]), [[0., 0.]]);
     }
 }
