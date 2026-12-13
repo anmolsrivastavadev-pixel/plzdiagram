@@ -81,10 +81,10 @@ fn one_wire_per_edge_and_one_group_per_node_ending_on_pins() {
 #[test]
 fn unknown_types_get_a_plain_box_and_labels_are_escaped() {
     let mut layout = example();
-    layout.spec.nodes[1].kind = "capacitor".into();
+    layout.spec.nodes[1].kind = "unknown".into();
     layout.spec.nodes[1].label = Some("<C1 & co>".into());
     let svg = svg(&layout);
-    let group = &svg[svg.find(r#"data-type="capacitor""#).unwrap()..];
+    let group = &svg[svg.find(r#"data-type="unknown""#).unwrap()..];
     let group = &group[..group.find("</g>").unwrap()];
     assert!(group.contains("<rect "));
     assert!(group.contains("&lt;C1 &amp; co&gt;"));
@@ -108,4 +108,43 @@ fn xml_character_checks_cover_attributes_and_unicode_labels() {
     let issue = SvgExporter.export(&layout, ExportFormat::Svg).unwrap_err();
     assert_eq!(issue.path, "/spec/nodes/0/type");
     assert_eq!(issue.code, "invalid_xml_character");
+}
+
+#[test]
+fn passive_symbol_goldens() {
+    let root =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/electrical/symbols");
+    for kind in ["capacitor", "inductor"] {
+        let json = fs::read(root.join(format!("{kind}.json"))).unwrap();
+        let spec = serde_json::from_slice(&json).unwrap();
+        let actual = svg(&layout(&spec).unwrap());
+        let golden = root.join(format!("{kind}.svg"));
+        if env::var("UPDATE_GOLDEN").as_deref() == Ok("1") {
+            fs::write(&golden, &actual).unwrap();
+        }
+        assert_eq!(
+            actual,
+            fs::read_to_string(golden).unwrap().replace("\r\n", "\n"),
+            "{kind}"
+        );
+    }
+}
+
+#[test]
+fn reversing_inductor_pins_keeps_the_coil_on_the_same_side() {
+    let mut spec: plzdiagram_core::DiagramSpec = serde_json::from_str(include_str!(
+        "../../../examples/electrical/symbols/inductor.json"
+    ))
+    .unwrap();
+    for edge in &mut spec.edges {
+        for endpoint in [&mut edge.from, &mut edge.to] {
+            if let Some((id, pin)) = endpoint.split_once('.')
+                && id.starts_with('L')
+            {
+                *endpoint = format!("{id}.{}", if pin == "a" { "b" } else { "a" });
+            }
+        }
+    }
+    let image = svg(&layout(&spec).unwrap());
+    assert_eq!(image.matches(" A3 3 0 0 0 ").count(), 8);
 }
