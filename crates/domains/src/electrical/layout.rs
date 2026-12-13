@@ -484,7 +484,11 @@ fn snap(value: f64) -> f64 {
 
 /// Position of the k-th of `count` parts spread evenly along a side of `length`.
 fn spread(k: usize, count: usize, length: f64) -> f64 {
-    snap(length * (k + 1) as f64 / (count + 1) as f64)
+    // Quantize the pitch once, then center the entire row. Rounding
+    // each position independently gives alternating short and long gaps.
+    let pitch = (length / (count + 1) as f64 / GRID).floor() * GRID;
+    let start = snap((length - (count - 1) as f64 * pitch) / 2.0);
+    start + k as f64 * pitch
 }
 
 fn place(spec: &DiagramSpec, circuit: &Circuit, tree: &Tree) -> ResolvedLayout {
