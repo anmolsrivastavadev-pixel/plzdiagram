@@ -108,9 +108,61 @@ impl Tree {
     }
 }
 
+/// The layout and drawing must reserve space for exactly the same text.
+pub(super) fn part_label(node: &plzdiagram_core::Node) -> String {
+    let id = &node.id;
+    let quantity = |key: &str, unit: &str| {
+        let value = node.props.get(key)?.as_f64()?;
+        let (scale, prefix) = match value.abs() {
+            0.0 => (1., ""),
+            n if n >= 1e6 => (1e6, "M"),
+            n if n >= 1e3 => (1e3, "k"),
+            n if n >= 1. => (1., ""),
+            n if n >= 1e-3 => (1e-3, "m"),
+            n if n >= 1e-6 => (1e-6, "µ"),
+            n if n >= 1e-9 => (1e-9, "n"),
+            n if n >= 1e-12 => (1e-12, "p"),
+            _ => return Some(format!("{value:e} {unit}")),
+        };
+        let number = format!("{:.6}", value / scale);
+        Some(format!(
+            "{} {prefix}{unit}",
+            number.trim_end_matches('0').trim_end_matches('.')
+        ))
+    };
+    let value = node
+        .label
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| match node.kind.as_str() {
+            "resistor" => quantity("resistance_ohm", "Ω"),
+            "battery" => quantity("voltage_v", "V"),
+            "capacitor" => quantity("capacitance_f", "F"),
+            "inductor" => quantity("inductance_h", "H"),
+            "lamp" => quantity("power_w", "W").or_else(|| quantity("voltage_v", "V")),
+            "diode" | "led" => quantity("forward_voltage_v", "V")
+                .or_else(|| node.props.get("color")?.as_str().map(String::from)),
+            "ammeter" => quantity("reading_a", "A")
+                .or_else(|| quantity("range_a", "A").map(|v| format!("{v} range"))),
+            "voltmeter" => quantity("reading_v", "V")
+                .or_else(|| quantity("range_v", "V").map(|v| format!("{v} range"))),
+            "switch" => node.props.get("state")?.as_str().map(String::from),
+            _ => None,
+        });
+    match value {
+        None => id.clone(),
+        Some(text)
+            if node.kind == SOURCE || text.split_whitespace().next() == Some(id.as_str()) =>
+        {
+            text
+        }
+        Some(text) => format!("{id} {text}"),
+    }
+}
+
 fn column_width(spec: &DiagramSpec, index: usize) -> f64 {
     let node = &spec.nodes[index];
-    let width = label_width(node.label.as_deref().unwrap_or(&node.id));
+    let width = label_width(&part_label(node));
     let required = 2.0 * (HALF_SHORT + LABEL_GAP) + width;
     SLOT.max((required / GRID).ceil() * GRID)
 }
@@ -531,7 +583,22 @@ impl Sheet<'_> {
         let right = if count >= 2 { (count / 3).max(1) } else { 0 };
         let top = (count - right).div_ceil(2);
         let bottom = count - right - top;
-        let width = SLOT * (top.max(bottom) + 1) as f64;
+        // Horizontal labels sit above the wire. Leave a gap between
+        // neighbours and keep the bottom row clear of both corner wires.
+        let pitch = parts
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i < top || *i >= top + right)
+            .map(|(_, &(node, _))| {
+                label_width(&part_label(&self.spec.nodes[node])) + 2.0 * LABEL_GAP
+            })
+            .fold(SLOT, f64::max);
+        let width = if top.max(bottom) == 1 {
+            (pitch / (2.0 * GRID)).ceil() * 2.0 * GRID
+        } else {
+            (pitch / GRID).ceil() * GRID * (top.max(bottom) + 1) as f64
+        };
+        let width = width.max(column_width(self.spec, battery) + SLOT);
         let height = SLOT * (right.max(1) + 1) as f64;
         let corners = [[0.0, 0.0], [width, 0.0], [width, height], [0.0, height]];
 
