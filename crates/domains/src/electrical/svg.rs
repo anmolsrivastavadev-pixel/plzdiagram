@@ -5,12 +5,49 @@ use std::fmt::Write;
 
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
-use super::{CATALOG, LABEL_FONT as FONT, LABEL_GAP as GAP, label_width};
+use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP, label_width};
 use crate::svg::{Canvas, num};
 
 type Point = [f64; 2];
 
-const STROKE: &str = r#"fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round""#;
+/// Typography and line weights in layout units. Keep this in sync with
+/// the label metrics used to space the components.
+#[derive(Clone, Copy)]
+struct Style {
+    stroke: f64,
+    label: f64,
+    meter: f64,
+    polarity: f64,
+    junction: f64,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            stroke: 1.5,
+            label: LABEL_FONT,
+            meter: 12.0,
+            polarity: 1.0,
+            junction: 2.5,
+        }
+    }
+}
+
+impl Style {
+    fn lines(self) -> String {
+        format!(
+            r#"fill="none" stroke="black" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round""#,
+            num(self.stroke)
+        )
+    }
+
+    fn weight(self, shape: String, factor: f64) -> String {
+        shape.replace(
+            "/>",
+            &format!(r#" stroke-width="{}"/>"#, num(self.stroke * factor)),
+        )
+    }
+}
 
 /// Exports electrical layouts. Use plzdiagram-export for other output formats.
 pub struct SvgExporter;
@@ -183,22 +220,24 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
             hint: "Reduce the coordinate range or export resolved JSON.".into(),
         });
     }
+    let style = Style::default();
+    let stroke = style.lines();
     let mut bounds = Bounds(None);
-    let mut body = format!("<g class=\"wires\" {STROKE}>\n");
+    let mut body = format!("<g class=\"wires\" {stroke}>\n");
     for route in &scene.routes {
         route.iter().for_each(|&point| bounds.add(point));
         writeln!(body, r#"<polyline points="{}"/>"#, points(route)).unwrap();
     }
     body.push_str("</g>\n");
 
-    const RADIUS: f64 = 2.5;
+    let radius = style.junction;
     for [x, y] in junctions(&scene.routes) {
-        bounds.add([x - RADIUS, y - RADIUS]);
-        bounds.add([x + RADIUS, y + RADIUS]);
+        bounds.add([x - radius, y - radius]);
+        bounds.add([x + radius, y + radius]);
         let [x, y] = [x, y].map(num);
         writeln!(
             body,
-            r#"<circle cx="{x}" cy="{y}" r="{RADIUS}" fill="black"/>"#
+            r#"<circle cx="{x}" cy="{y}" r="{radius}" fill="black"/>"#
         )
         .unwrap();
     }
@@ -216,18 +255,18 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
         let [id, kind_attr] = [id.as_str(), kind].map(escape);
         writeln!(
             body,
-            r#"<g class="part" data-node="{id}" data-type="{kind_attr}" {STROKE}>"#
+            r#"<g class="part" data-node="{id}" data-type="{kind_attr}" {stroke}>"#
         )
         .unwrap();
-        for shape in symbol(node, placement, &mut bounds) {
+        for shape in symbol(node, placement, &mut bounds, style) {
             writeln!(body, "{shape}").unwrap();
         }
-        if let Some(marks) = polarity(kind, placement, &mut bounds) {
+        if let Some(marks) = polarity(kind, placement, &mut bounds, style) {
             writeln!(body, "{marks}").unwrap();
         }
         bounds.add(placement.min);
         bounds.add(placement.max);
-        body.push_str(&label(placement, &text, &mut bounds));
+        body.push_str(&label(placement, &text, &mut bounds, style));
         body.push_str("</g>\n");
     }
 
@@ -235,7 +274,8 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
 }
 
 /// Text above horizontal parts and right of upright ones. Its estimated size grows the view.
-fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds) -> String {
+fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, style: Style) -> String {
+    let font = style.label;
     let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
     // Estimate the text box independently of the requested margin.
     // Reserve an em for broad glyphs, including non-ASCII symbols.
@@ -243,10 +283,10 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds) -> Strin
         .chars()
         .filter(|c| !c.is_ascii() || "MWmw@%".contains(*c))
         .count();
-    let width = (2.0 * label_width(text) + wide as f64 * FONT) / 3.0;
-    let half_height = FONT / 2.0;
+    let width = (2.0 * label_width(text) + wide as f64 * font) / 3.0;
+    let half_height = font / 2.0;
     let (anchor, [x, y], left) = if x1 - x0 >= y1 - y0 {
-        let at = [(x0 + x1) / 2.0, y0 - GAP - FONT / 2.0];
+        let at = [(x0 + x1) / 2.0, y0 - GAP - font / 2.0];
         ("middle", at, at[0] - width / 2.0)
     } else {
         ("start", [x1 + GAP, (y0 + y1) / 2.0], x1 + GAP)
@@ -256,7 +296,7 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds) -> Strin
     let [x, y] = [x, y].map(num);
     format!(
         "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\" \
-         font-family=\"sans-serif\" font-size=\"{FONT}\" fill=\"black\" stroke=\"none\">{}</text>\n",
+         font-family=\"sans-serif\" font-size=\"{font}\" fill=\"black\" stroke=\"none\">{}</text>\n",
         escape(text)
     )
 }
@@ -281,7 +321,13 @@ fn ground([x, y]: Point, variant: Option<&str>, bounds: &mut Bounds) -> Vec<Stri
 
 /// Signs stay upright and follow the named pins, including reversed parts.
 /// The sign pair sits alongside the leads, on the side opposite the label.
-fn polarity(kind: &str, part: &Placement<Point>, bounds: &mut Bounds) -> Option<String> {
+fn polarity(
+    kind: &str,
+    part: &Placement<Point>,
+    bounds: &mut Bounds,
+    style: Style,
+) -> Option<String> {
+    let weight = style.polarity;
     let pins = match kind {
         "battery" | "ammeter" | "voltmeter" => ["positive", "negative"],
         "diode" | "led" => ["anode", "cathode"],
@@ -302,7 +348,7 @@ fn polarity(kind: &str, part: &Placement<Point>, bounds: &mut Bounds) -> Option<
         }
     }
     Some(format!(
-        r#"<path class="polarity" d="{path}" stroke-width="1"/>"#
+        r#"<path class="polarity" d="{path}" stroke-width="{weight}"/>"#
     ))
 }
 
@@ -311,6 +357,7 @@ fn symbol(
     node: Option<&plzdiagram_core::Node>,
     placement: &Placement<Point>,
     bounds: &mut Bounds,
+    style: Style,
 ) -> Vec<String> {
     let plain = || vec![rect(placement.min, placement.max)];
     let Some(node) = node else { return plain() };
@@ -361,7 +408,7 @@ fn symbol(
     let arrow = |t: f64| {
         let (tip_t, tip_s) = (t + 3.5, 10.0);
         let head = [(tip_t - 2.5, tip_s), (tip_t, tip_s), (tip_t, tip_s - 2.5)];
-        let thin = |shape: String| shape.replace("/>", r#" stroke-width="0.75"/>"#);
+        let thin = |shape: String| style.weight(shape, 0.5);
         [line(t, 6.5, tip_t, tip_s), shape("polyline", &head)].map(thin)
     };
     let circle = |t, r: f64| {
@@ -372,12 +419,13 @@ fn symbol(
         "ammeter" | "voltmeter" => {
             let mut shapes = leads(-10.0, 10.0).to_vec();
             let [x, y] = center.map(num);
+            let meter = style.meter;
             let letter = if kind == "ammeter" { "A" } else { "V" };
             shapes.push(circle(0.0, 10.0));
             // Keep the letter upright even when the leads run vertically.
             shapes.push(format!(
                 "<text x=\"{x}\" y=\"{y}\" text-anchor=\"middle\" dominant-baseline=\"middle\" \
-                 font-family=\"sans-serif\" font-size=\"12\" fill=\"black\" stroke=\"none\">{letter}</text>"
+                 font-family=\"sans-serif\" font-size=\"{meter}\" fill=\"black\" stroke=\"none\">{letter}</text>"
             ));
             shapes
         }
@@ -402,7 +450,7 @@ fn symbol(
         "battery" => [
             leads(-3.0, 3.0).to_vec(),
             vec![line(-3.0, -9.0, -3.0, 9.0)],
-            vec![line(3.0, -5.0, 3.0, 5.0).replace("/>", r#" stroke-width="3"/>"#)],
+            vec![style.weight(line(3.0, -5.0, 3.0, 5.0), 2.0)],
         ]
         .concat(),
         // Equal plates distinguish a non-polarised capacitor from a battery.
@@ -471,5 +519,24 @@ mod tests {
         assert!(junctions(&[horizontal.clone(), vertical.clone()]).is_empty());
         vertical.insert(1, [0., 0.]);
         assert_eq!(junctions(&[horizontal, vertical]), [[0., 0.]]);
+    }
+}
+
+#[cfg(test)]
+mod style_tests {
+    use super::Style;
+    #[test]
+    fn line_weights_track_the_style() {
+        let style = Style {
+            stroke: 2.,
+            ..Default::default()
+        };
+        assert!(style.lines().contains(r#"stroke-width="2""#));
+        for (factor, expected) in [(0.5, "1"), (2., "4")] {
+            assert_eq!(
+                style.weight("<line/>".into(), factor),
+                format!(r#"<line stroke-width="{expected}"/>"#)
+            );
+        }
     }
 }
