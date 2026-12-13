@@ -36,6 +36,16 @@ syncs a temporary file in the output directory and renames it into place.
 Use a regular writable destination. Symlinks and read-only files are refused.
 Replacement creates a new file with temporary-file permissions.
 
+## Colour themes
+
+Use `Canvas::light()` (the default) or `Canvas::dark()`. A custom RGB background
+automatically selects black or white ink. Transparent SVGs use `currentColor`
+and inherit the text colour when embedded inline.
+
+```sh
+cargo run --locked --bin render -- examples/electrical/meters.json meters-dark.svg --background '#111827'
+```
+
 ## Options
 
 | Option | Behavior |
