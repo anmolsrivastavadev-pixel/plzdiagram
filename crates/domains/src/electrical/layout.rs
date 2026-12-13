@@ -166,8 +166,13 @@ fn column_width(spec: &DiagramSpec, index: usize) -> f64 {
     SLOT.max((required / GRID).ceil() * GRID)
 }
 
-/// Lay out a series-parallel circuit around one battery.
-pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
+struct Topology<'a> {
+    circuit: Circuit,
+    tree: Tree,
+    ground: Option<(usize, bool, &'a plzdiagram_core::Node)>,
+}
+
+fn topology(spec: &DiagramSpec) -> Result<Topology<'_>, Vec<Issue>> {
     let issues = crate::validate(spec);
     if !issues.is_empty() {
         return Err(issues);
@@ -215,6 +220,79 @@ pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
         }
     }
     let tree = reduce(spec, &circuit)?;
+    Ok(Topology {
+        circuit,
+        tree,
+        ground,
+    })
+}
+
+/// Describe connections in electrical order, independent of node and wire order.
+/// Imported scenes outside the supported topology still get a part inventory.
+pub(super) fn description(spec: &DiagramSpec) -> String {
+    fn part(n: &plzdiagram_core::Node) -> String {
+        let kind = if n.kind == "led" { "LED" } else { &n.kind };
+        let label = part_label(n);
+        if n.kind == SOURCE && label != n.id {
+            format!("battery {} ({label})", n.id)
+        } else {
+            format!("{kind} {label}")
+        }
+    }
+    fn path(tree: &Tree, spec: &DiagramSpec) -> String {
+        match tree {
+            Tree::Part(i, _) => part(&spec.nodes[*i]),
+            Tree::Series(items) => items
+                .iter()
+                .map(|item| path(item, spec))
+                .collect::<Vec<_>>()
+                .join(", then "),
+            Tree::Parallel(items) => {
+                let branches = items
+                    .iter()
+                    .map(|item| format!("({})", path(item, spec)))
+                    .collect::<Vec<_>>()
+                    .join(" and ");
+                format!("{} parallel branches {branches}", items.len())
+            }
+        }
+    }
+
+    let Ok(Topology {
+        circuit,
+        tree,
+        ground,
+    }) = topology(spec)
+    else {
+        if spec.nodes.is_empty() {
+            return "Empty electrical diagram.".into();
+        }
+        return format!(
+            "Electrical diagram containing {}.",
+            spec.nodes.iter().map(part).collect::<Vec<_>>().join(", ")
+        );
+    };
+    let source = part(&spec.nodes[circuit.battery]);
+    let mut text = format!(
+        "From the positive terminal of {source} through {} to the negative terminal.",
+        path(&tree, spec)
+    );
+    if let Some((_, _, reference)) = ground {
+        text.push_str(&format!(
+            " Ground {} connects to the negative terminal.",
+            reference.id
+        ));
+    }
+    text
+}
+
+/// Lay out a series-parallel circuit around one battery.
+pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
+    let Topology {
+        circuit,
+        tree,
+        ground,
+    } = topology(spec)?;
     let mut result = place(spec, &circuit, &tree);
     if let Some((index, reversed, node)) = ground
         && let Geometry::Plane(scene) = &mut result.geometry
@@ -679,36 +757,58 @@ impl Sheet<'_> {
         self.circuit.wires.iter().map(route).collect()
     }
 
-    /// A ladder: parts before the first parallel block go left to right along the top
-    /// rail, the rest hangs upright from the top rail to the bottom rail.
+    /// Place a rail from the battery outwards and return the first free rung axis.
+    /// On the bottom rail we visit parts in reverse, with their entry pins on the right.
+    fn rail<'a>(
+        &mut self,
+        pins: &mut BTreeMap<Pin, (Point, Point)>,
+        parts: impl Iterator<Item = &'a Tree>,
+        direction: Point,
+        y: f64,
+    ) -> f64 {
+        let mut x = column_width(self.spec, self.circuit.battery);
+        for part in parts {
+            let &Tree::Part(node, entry) = part else {
+                unreachable!("series blocks are flattened")
+            };
+            let extra = ((column_width(self.spec, node) - SLOT) / (2.0 * GRID)).ceil() * GRID;
+            x += extra;
+            let ends = self.put((node, entry), direction, [x, y]);
+            x += SLOT + extra;
+            pins.insert((node, entry), (ends[0], ends[0]));
+            pins.insert((node, 1 - entry), (ends[1], ends[1]));
+        }
+        x
+    }
+
+    /// Keep the first through last parallel blocks upright, including any parts
+    /// between them. The outer series parts occupy the outgoing and return rails.
     fn ladder(&mut self, tree: &Tree) -> Vec<Vec<Point>> {
         let items = match tree {
             Tree::Series(items) => items.as_slice(),
             tree => std::slice::from_ref(tree),
         };
-        let first = items.iter().position(|t| matches!(t, Tree::Parallel(_)));
-        let first = first.unwrap_or(items.len());
-        let rest = match &items[first..] {
-            [one] => one.clone(),
-            more => Tree::Series(more.to_vec()),
-        };
+        let parallel = |t: &Tree| matches!(t, Tree::Parallel(_));
+        let first = items
+            .iter()
+            .position(parallel)
+            .expect("ladder has a parallel block");
+        let last = items.iter().rposition(parallel).unwrap();
+        let rungs = &items[first..=last];
+        let height = rungs.iter().map(Tree::height).sum();
+
         // Each pin's position and the point where it meets its net's rail.
         let mut pins = BTreeMap::new();
-        let battery = self.circuit.battery;
-        let mut x = column_width(self.spec, battery);
-        for item in &items[..first] {
-            let &Tree::Part(node, entry) = item else {
-                unreachable!("series blocks are flattened")
-            };
-            let extra = ((column_width(self.spec, node) - SLOT) / (2.0 * GRID)).ceil() * GRID;
-            x += extra;
-            let ends = self.put((node, entry), TRAVEL[1], [x, 0.0]);
-            x += SLOT + extra;
-            pins.insert((node, entry), (ends[0], ends[0]));
-            pins.insert((node, 1 - entry), (ends[1], ends[1]));
+        let top = self.rail(&mut pins, items[..first].iter(), TRAVEL[1], 0.0);
+        let bottom = self.rail(&mut pins, items[last + 1..].iter().rev(), TRAVEL[3], height);
+        let x = top.max(bottom);
+        let mut y = 0.0;
+        for block in rungs {
+            let end = y + block.height();
+            self.upright(&mut pins, block, x, [y, end]);
+            y = end;
         }
-        let height = rest.height();
-        self.upright(&mut pins, &rest, x, [0.0, height]);
+        let battery = self.circuit.battery;
         let [low, high] = self.put((battery, 1), TRAVEL[0], [0.0, snap(height / 2.0)]);
         pins.insert((battery, 1), (low, [0.0, height]));
         pins.insert((battery, 0), (high, [0.0, 0.0]));

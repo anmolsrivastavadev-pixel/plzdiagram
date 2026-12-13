@@ -129,3 +129,34 @@ fn values_use_engineering_units_and_respect_display_text() {
         .insert("capacitance_f".into(), serde_json::json!(1e-7));
     assert!(svg(&scene).contains(">R1 100 nF</text>"));
 }
+
+#[test]
+fn accessible_text_follows_the_circuit_and_escapes_titles() {
+    let mut scene = example();
+    scene.spec.title = Some("A & B <loop>".into());
+    let image = svg(&scene);
+    assert!(image.contains("<title>A &amp; B &lt;loop&gt;</title>"));
+    assert!(image.contains("resistor R1 470 Ω, then LED D1 Red"));
+    assert!(image.find("<desc>").unwrap() < image.find("<rect ").unwrap());
+    scene.spec.title = None;
+    assert!(svg(&scene).contains("<title>Electrical circuit</title>"));
+    scene.spec.title = Some("bad\u{1}".into());
+    assert_eq!(
+        SvgExporter
+            .export(&scene, ExportFormat::Svg)
+            .unwrap_err()
+            .path,
+        "/spec/title"
+    );
+}
+
+#[test]
+fn nested_description_distinguishes_series_and_parallel() {
+    let spec = serde_json::from_str(include_str!(
+        "../../../examples/electrical/nested-parallel.json"
+    ))
+    .unwrap();
+    let image = svg(&layout(&spec).unwrap());
+    assert_eq!(image.matches("2 parallel branches").count(), 2);
+    assert!(image.contains("resistor R1 470 Ω, then LED D1 Red"));
+}

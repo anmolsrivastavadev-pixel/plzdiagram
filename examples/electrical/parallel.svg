@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -44 424 144" width="1272" height="432">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="-30 -44 424 144" width="1272" height="432">
+<title>Two LEDs in parallel behind one resistor</title>
+<desc>From the positive terminal of battery B1 (9 V) through resistor R1 220 Ω, then 2 parallel branches (LED D1 Red) and (LED D2 Green) to the negative terminal.</desc>
 <rect x="-30" y="-44" width="424" height="144" fill="white"/>
 <g class="wires" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <polyline points="0,20 0,0 80,0"/>

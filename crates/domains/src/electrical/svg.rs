@@ -230,7 +230,21 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
         body.push_str("</g>\n");
     }
 
-    canvas.frame(bounds.0.unwrap_or_default(), body, margin)
+    let title = layout
+        .spec
+        .title
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("Electrical circuit");
+    check_xml(title, "/spec/title".into())?;
+    let description = super::layout::description(&layout.spec);
+    check_xml(&description, "/spec".into())?;
+    let metadata = format!(
+        "<title>{}</title>\n<desc>{}</desc>\n",
+        escape(title),
+        escape(&description)
+    );
+    canvas.frame(bounds.0.unwrap_or_default(), &metadata, body, margin)
 }
 
 /// Text above horizontal parts and right of upright ones. Its estimated size grows the view.

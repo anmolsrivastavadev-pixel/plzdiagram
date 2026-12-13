@@ -34,6 +34,7 @@ impl Canvas {
     pub(crate) fn frame(
         &self,
         [x0, y0, x1, y1]: [f64; 4],
+        metadata: &str,
         body: String,
         margin: f64,
     ) -> Result<String, Issue> {
@@ -102,7 +103,7 @@ impl Canvas {
             }
         };
         Ok(format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x} {y} {w} {h}\" width=\"{width}\" height=\"{height}\">\n{background}{body}</svg>\n"
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" viewBox=\"{x} {y} {w} {h}\" width=\"{width}\" height=\"{height}\">\n{metadata}{background}{body}</svg>\n"
         ))
     }
 }
