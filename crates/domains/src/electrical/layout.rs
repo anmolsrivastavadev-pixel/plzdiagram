@@ -16,8 +16,7 @@ const HALF_SHORT: f64 = GRID / 2.0;
 const SLOT: f64 = 4.0 * GRID;
 const SOURCE: &str = "battery";
 const HINT: &str = "Only series-parallel circuits are supported for now: one battery, two-pin \
-                    parts with every pin wired, joined in series or in parallel between the \
-                    battery's pins.";
+                    parts in series or in parallel, and an optional ground at battery negative.";
 /// Direction of travel on each side, clockwise: left (going up), top, right, bottom.
 const TRAVEL: [Point; 4] = [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]];
 
@@ -264,7 +263,8 @@ fn unsupported(path: String, message: String, fix: &str) -> Issue {
 /// Resolve every wire to two catalog pins, check each pin has a wire, and group pins into nets.
 fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
     let mut issues = Vec::new();
-    let (mut ports, mut batteries) = (Vec::new(), Vec::new());
+    let mut ports = Vec::new();
+    let mut batteries: Vec<usize> = Vec::new();
     for (i, node) in spec.nodes.iter().enumerate() {
         let (kind, path) = (&node.kind, format!("/nodes/{i}/type"));
         let part = CATALOG.iter().find(|part| &part.kind == kind);
@@ -287,12 +287,22 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
                     "'{}' is a second battery; /nodes/{} is the source.",
                     node.id, batteries[0]
                 );
-                issues.push(unsupported(path, message, "Remove the extra battery."));
+                let fix = format!(
+                    "Remove battery '{}' and reconnect its neighbours. Keep '{}' as the source.",
+                    node.id, spec.nodes[batteries[0]].id
+                );
+                issues.push(unsupported(path, message, &fix));
             }
             Some(n) => {
-                let message =
-                    format!("'{kind}' has {n} pins; the layout places two-pin parts only.");
-                issues.push(unsupported(path, message, "Use a two-pin part here."));
+                let message = format!(
+                    "Part '{}' of type '{kind}' has {n} pins and cannot form a two-pin path.",
+                    node.id
+                );
+                let fix = format!(
+                    "Replace '{}' with a two-pin component such as a resistor and wire '{}.a' and '{}.b'.",
+                    node.id, node.id, node.id
+                );
+                issues.push(unsupported(path, message, &fix));
             }
         }
         if kind == SOURCE {
@@ -301,11 +311,14 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
         ports.push(part.map(|part| part.ports.as_slice()).unwrap_or_default());
     }
     if batteries.is_empty() {
-        let message = "The circuit has no battery to start the loop from.".into();
+        let message = match spec.nodes.first() {
+            Some(node) => format!("The circuit containing '{}' has no battery.", node.id),
+            None => "The circuit is empty and needs a battery and a load.".into(),
+        };
         issues.push(unsupported(
             "/nodes".into(),
             message,
-            "Add a 'battery' node to the loop.",
+            "Add a 'battery' with a unique ID. Connect its positive and negative pins to opposite ends of a load path.",
         ));
     }
 
@@ -325,15 +338,21 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
             issues.push(unsupported(
                 format!("/edges/{e}/to"),
                 format!("Wire starts and ends on '{}'.", edge.from),
-                "Connect two different pins or remove this wire.",
+                &format!(
+                    "Remove /edges/{e} or change its target to a pin other than '{}'.",
+                    edge.from
+                ),
             ));
             continue;
         }
         if let Some(first) = seen.get(&endpoints) {
             issues.push(unsupported(
                 format!("/edges/{e}"),
-                format!("This wire repeats the connection at /edges/{first}."),
-                "Remove the repeated wire.",
+                format!(
+                    "Wire from '{}' to '{}' repeats /edges/{first}.",
+                    edge.from, edge.to
+                ),
+                &format!("Delete /edges/{e} and keep /edges/{first}."),
             ));
             continue;
         }
@@ -368,7 +387,18 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
             if !wired.contains(&(i, p)) {
                 let id = &node.id;
                 let message = format!("Pin '{id}.{port}' has no wire, so '{id}' is dangling.");
-                let fix = format!("Wire '{id}.{port}' to the next part to close the loop.");
+                let fix = if node.kind == "ground"
+                    && let Some(&source) = batteries.first()
+                {
+                    format!(
+                        "Connect '{id}.gnd' to '{}.negative'.",
+                        spec.nodes[source].id
+                    )
+                } else {
+                    format!(
+                        "Add an edge from '{id}.{port}' to a different part on the path through the load."
+                    )
+                };
                 issues.push(unsupported(format!("/nodes/{i}"), message, &fix));
             }
         }
@@ -417,8 +447,11 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
             continue;
         }
         let message = format!("Wires join both pins of '{}', so it is shorted.", node.id);
-        let fix = "Remove the wire that joins its pins, or put a part between them.";
-        issues.push(unsupported(format!("/nodes/{i}"), message, fix));
+        let fix = format!(
+            "Break the wire path between '{}.{}' and '{}.{}' so the two pins are on different nets.",
+            node.id, circuit.ports[i][0], node.id, circuit.ports[i][1]
+        );
+        issues.push(unsupported(format!("/nodes/{i}"), message, &fix));
     }
     if !issues.is_empty() {
         return Err(issues);
@@ -468,9 +501,10 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
         names.join(", ")
     );
     let fix = format!(
-        "Rewire them so every path runs from '{id}.{}' to '{id}.{}' through parts in series \
-         or in parallel.",
-        circuit.ports[battery][0], circuit.ports[battery][1]
+        "Disconnect any cross-links or isolated loops involving {}. Reconnect these parts as a chain or independent parallel branches between '{id}.{}' and '{id}.{}'.",
+        names.join(", "),
+        circuit.ports[battery][0],
+        circuit.ports[battery][1]
     );
     let path = format!("/nodes/{}", stuck.first().map_or(battery, |pin| pin.0));
     Err(vec![unsupported(path, message, &fix)])
