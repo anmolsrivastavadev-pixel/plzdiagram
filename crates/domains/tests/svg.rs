@@ -315,3 +315,33 @@ fn captions_are_optional_escaped_and_inside_the_canvas() {
     };
     assert_eq!(render(invalid).unwrap_err().path, "/options/caption");
 }
+
+#[test]
+fn accessible_text_follows_the_circuit_and_escapes_titles() {
+    let mut scene = example();
+    scene.spec.title = Some("A & B <loop>".into());
+    let image = svg(&scene);
+    assert!(image.contains("<title>A &amp; B &lt;loop&gt;</title>"));
+    assert!(image.contains("resistor R1 470 Ω, then LED D1 Red"));
+    assert!(image.find("<desc>").unwrap() < image.find("<rect ").unwrap());
+    scene.spec.title = None;
+    assert!(svg(&scene).contains("<title>Electrical circuit</title>"));
+    scene.spec.title = Some("bad\u{1}".into());
+    assert_eq!(
+        SvgExporter
+            .export(&scene, ExportFormat::Svg)
+            .unwrap_err()
+            .path,
+        "/spec/title"
+    );
+}
+
+#[test]
+fn description_distinguishes_a_parallel_meter_and_series_loads() {
+    let spec =
+        serde_json::from_str(include_str!("../../../examples/electrical/meters.json")).unwrap();
+    let image = svg(&layout(&spec).unwrap());
+    assert!(image.contains("2 parallel branches"));
+    assert!(image.contains("resistor R1 100 Ω, then resistor R2 200 Ω"));
+    assert!(image.contains("(voltmeter V1"));
+}
