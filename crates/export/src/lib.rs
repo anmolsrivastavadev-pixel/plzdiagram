@@ -171,6 +171,12 @@ impl ExportOptions {
             .or_else(|| ExportFormat::infer(path))
             .ok_or(ExportError::UnsupportedFormat)?;
         let bytes = self.export(layout, format)?;
+        #[cfg(unix)]
+        use std::os::unix::fs::PermissionsExt;
+
+        let builder = &mut tempfile::Builder::new();
+        #[cfg(unix)]
+        let mut existing_mode = None;
         match fs::symlink_metadata(path) {
             Ok(metadata) => {
                 if !metadata.is_file() || metadata.permissions().readonly() {
@@ -183,16 +189,31 @@ impl ExportOptions {
                 {
                     return Err(ExportError::SameFile);
                 }
+                #[cfg(unix)]
+                {
+                    // Keep ordinary access bits, excluding setuid, setgid and sticky.
+                    existing_mode = Some(metadata.permissions().mode() & 0o777);
+                }
             }
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                // Let the OS apply the caller's umask just as for File::create.
+                #[cfg(unix)]
+                builder.permissions(fs::Permissions::from_mode(0o666));
+            }
             Err(e) => return Err(ExportError::Io(e)),
         }
         let dir = path
             .parent()
             .filter(|dir| !dir.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."));
-        let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(ExportError::Io)?;
+        let mut tmp = builder.tempfile_in(dir).map_err(ExportError::Io)?;
         tmp.write_all(&bytes).map_err(ExportError::Io)?;
+        #[cfg(unix)]
+        if let Some(mode) = existing_mode {
+            tmp.as_file()
+                .set_permissions(fs::Permissions::from_mode(mode))
+                .map_err(ExportError::Io)?;
+        }
         tmp.as_file().sync_all().map_err(ExportError::Io)?;
         tmp.persist(path).map_err(|e| ExportError::Io(e.error))?;
         Ok(())
