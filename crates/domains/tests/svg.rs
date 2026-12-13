@@ -278,3 +278,40 @@ fn polarity_follows_the_named_pins() {
     assert!(original.contains("M151 65h4M153 63v4M151 95h4"));
     assert!(reversed.contains("M151 95h4M153 93v4M151 65h4"));
 }
+
+#[test]
+fn captions_are_optional_escaped_and_inside_the_canvas() {
+    use plzdiagram_domains::{
+        electrical::svg::{DrawingOptions, draw_with_options},
+        svg::Canvas,
+    };
+    let scene = example();
+    let render = |options| draw_with_options(&scene, &Canvas::default(), 0., options);
+    let bare = svg(&scene);
+    assert_eq!(bare, render(DrawingOptions::default()).unwrap());
+    let image = render(DrawingOptions {
+        show_title: true,
+        caption: Some("A < B & C"),
+    })
+    .unwrap();
+    assert!(image.contains("A &lt; B &amp; C"));
+    assert!(
+        image.rfind(scene.spec.title.as_ref().unwrap()).unwrap() > image.rfind("</g>").unwrap()
+    );
+    let height = |s: &str| {
+        s.split("height=\"")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap()
+            .parse::<u32>()
+            .unwrap()
+    };
+    assert!(height(&image) > height(&bare));
+    let invalid = DrawingOptions {
+        caption: Some("bad\u{1}"),
+        ..Default::default()
+    };
+    assert_eq!(render(invalid).unwrap_err().path, "/options/caption");
+}
