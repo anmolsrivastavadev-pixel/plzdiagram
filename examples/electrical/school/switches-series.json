@@ -1,0 +1,16 @@
+{
+  "domain": "electrical",
+  "title": "Both switches must close to light the lamp",
+  "nodes": [
+    {"id": "B1", "type": "battery", "label": "3 V", "props": {"voltage_v": 3}},
+    {"id": "S1", "type": "switch", "label": "closed", "props": {"state": "closed"}},
+    {"id": "S2", "type": "switch", "label": "open", "props": {"state": "open"}},
+    {"id": "L1", "type": "lamp", "label": "3 V", "props": {"voltage_v": 3}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "S1.a"},
+    {"from": "S1.b", "to": "S2.a"},
+    {"from": "S2.b", "to": "L1.a"},
+    {"from": "L1.b", "to": "B1.negative"}
+  ]
+}
