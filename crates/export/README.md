@@ -53,6 +53,20 @@ SVG, PNG or PDF. Set `show_title: true` to display the spec title beneath
 the diagram and `caption: Some("…")` to add a separate line of text.
 Both options default to hidden. Layout JSON excludes presentation settings.
 
+## Readability
+
+Set `DrawingOptions::large_text` for larger labels and meter letters.
+Set `high_contrast` for heavier strokes and a solid black or white
+background chosen from the canvas theme. These settings also work together.
+
+```rust
+let options = plzdiagram_export::DrawingOptions {
+    high_contrast: true,
+    large_text: true,
+    ..Default::default()
+};
+```
+
 ## Options
 
 | Option | Behavior |
