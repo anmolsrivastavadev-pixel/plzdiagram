@@ -187,6 +187,25 @@ fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
 
 /// Draw the resolved scene, with optional additional page margins in CSS pixels.
 pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<String, Issue> {
+    draw_with_options(layout, canvas, margin, DrawingOptions::default())
+}
+
+/// Optional text beneath the diagram. Leave both unset for a bare circuit.
+#[derive(Default, Clone, Copy, Debug, PartialEq)]
+pub struct DrawingOptions<'a> {
+    /// Display the title from the input spec, if present.
+    pub show_title: bool,
+    /// A separate single-line explanation beneath the title.
+    pub caption: Option<&'a str>,
+}
+
+/// Render an electrical SVG with optional presentation settings.
+pub fn draw_with_options(
+    layout: &ResolvedLayout,
+    canvas: &Canvas,
+    margin: f64,
+    options: DrawingOptions<'_>,
+) -> Result<String, Issue> {
     layout.check_geometry()?;
     let Geometry::Plane(scene) = &layout.geometry else {
         return Err(Issue {
@@ -270,6 +289,23 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
         body.push_str("</g>\n");
     }
 
+    let [left, _, right, mut baseline] = bounds.0.unwrap_or_default();
+    let center = (left + right) / 2.;
+    let title = layout.spec.title.as_deref().filter(|_| options.show_title);
+    for (text, size, weight, path) in [
+        (title, style.label * 1.3, "bold", "/spec/title"),
+        (options.caption, style.label, "normal", "/options/caption"),
+    ] {
+        let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
+            continue;
+        };
+        check_xml(text, path.into())?;
+        let half = text.chars().count() as f64 * size / 2.;
+        baseline += size + 2. * GAP;
+        bounds.add([center - half, baseline - size]);
+        bounds.add([center + half, baseline + size * 0.4]);
+        writeln!(body,r#"<text x="{}" y="{}" text-anchor="middle" font-family="sans-serif" font-size="{}" font-weight="{weight}" fill="currentColor">{}</text>"#,num(center),num(baseline),num(size),escape(text)).unwrap();
+    }
     canvas.frame(bounds.0.unwrap_or_default(), body, margin)
 }
 
