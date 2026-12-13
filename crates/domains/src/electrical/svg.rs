@@ -197,6 +197,10 @@ pub struct DrawingOptions<'a> {
     pub show_title: bool,
     /// A separate single-line explanation beneath the title.
     pub caption: Option<&'a str>,
+    /// Use wider strokes and an opaque black/white palette.
+    pub high_contrast: bool,
+    /// Increase label and footer text by 40 percent.
+    pub large_text: bool,
 }
 
 /// Render an electrical SVG with optional presentation settings.
@@ -239,7 +243,23 @@ pub fn draw_with_options(
             hint: "Reduce the coordinate range or export resolved JSON.".into(),
         });
     }
-    let style = Style::default();
+    let mut style = Style::default();
+    let mut page = *canvas;
+    if options.high_contrast {
+        page.background = Some(if canvas.ink() == "white" {
+            [0; 3]
+        } else {
+            [255; 3]
+        });
+        style.stroke = 2.25;
+        style.polarity = 1.5;
+        style.junction = 3.25;
+    }
+    if options.large_text {
+        style.label *= 1.4;
+        style.meter = 14.;
+    }
+    let canvas = &page;
     let stroke = style.lines();
     let mut bounds = Bounds(None);
     let mut body = format!("<g class=\"wires\" {stroke}>\n");
@@ -333,7 +353,7 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, style: S
         .chars()
         .filter(|c| !c.is_ascii() || "MWmw@%".contains(*c))
         .count();
-    let width = (2.0 * label_width(text) + wide as f64 * font) / 3.0;
+    let width = (2.0 * label_width(text) + wide as f64 * LABEL_FONT) / 3.0 * (font / LABEL_FONT);
     let half_height = font / 2.0;
     let (anchor, [x, y], left) = if x1 - x0 >= y1 - y0 {
         let at = [(x0 + x1) / 2.0, y0 - GAP - font / 2.0];
@@ -343,10 +363,20 @@ fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, style: S
     };
     bounds.add([left, y - half_height]);
     bounds.add([left + width, y + half_height]);
+    // Long labels already use the available pitch. Constrain unusually
+    // wide words when using larger text so adjacent rungs stay clear.
+    let length = if font > LABEL_FONT && width > label_width(text) {
+        format!(
+            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
+            num(label_width(text))
+        )
+    } else {
+        String::new()
+    };
     let [x, y] = [x, y].map(num);
     format!(
         "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\" \
-         font-family=\"sans-serif\" font-size=\"{font}\" fill=\"currentColor\" stroke=\"none\">{}</text>\n",
+         font-family=\"sans-serif\" font-size=\"{font}\"{length} fill=\"currentColor\" stroke=\"none\">{}</text>\n",
         escape(text)
     )
 }
