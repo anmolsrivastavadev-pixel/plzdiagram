@@ -1,0 +1,23 @@
+{
+  "version": "0.1-draft",
+  "spec": {
+    "domain": "electrical",
+    "title": "Earth, chassis and signal ground symbols",
+    "nodes": [
+      {"id": "G1", "type": "ground", "label": "Earth", "props": {"symbol": "earth"}},
+      {"id": "G2", "type": "ground", "label": "Chassis", "props": {"symbol": "chassis"}},
+      {"id": "G3", "type": "ground", "label": "Signal", "props": {"symbol": "signal"}}
+    ]
+  },
+  "geometry": {
+    "dimension": "2d",
+    "scene": {
+      "nodes": {
+        "G1": {"min": [-10, 0], "max": [10, 40], "ports": {"gnd": [0, 0]}},
+        "G2": {"min": [70, 0], "max": [90, 40], "ports": {"gnd": [80, 0]}},
+        "G3": {"min": [170, 0], "max": [190, 40], "ports": {"gnd": [180, 0]}}
+      },
+      "routes": []
+    }
+  }
+}
