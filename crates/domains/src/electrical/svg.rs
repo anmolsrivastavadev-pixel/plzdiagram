@@ -306,7 +306,33 @@ pub fn draw_with_options(
         bounds.add([center + half, baseline + size * 0.4]);
         writeln!(body,r#"<text x="{}" y="{}" text-anchor="middle" font-family="sans-serif" font-size="{}" font-weight="{weight}" fill="currentColor">{}</text>"#,num(center),num(baseline),num(size),escape(text)).unwrap();
     }
-    canvas.frame(bounds.0.unwrap_or_default(), body, margin)
+    // The input title is optional presentation text. By default the
+    // accessible name is a concise summary of the actual components.
+    let mut kinds = Vec::new();
+    for node in &layout.spec.nodes {
+        let kind = if node.kind == "led" {
+            "LED"
+        } else {
+            node.kind.as_str()
+        };
+        if !kinds.contains(&kind) {
+            kinds.push(kind);
+        }
+    }
+    let summary = match kinds.split_last() {
+        None => "Electrical diagram".to_owned(),
+        Some((last, [])) => format!("Electrical diagram with {last}"),
+        Some((last, others)) => format!("Electrical circuit with {} and {last}", others.join(", ")),
+    };
+    let title = title.filter(|s| !s.trim().is_empty()).unwrap_or(&summary);
+    let description = super::layout::description(&layout.spec);
+    check_xml(&description, "/spec".into())?;
+    let metadata = format!(
+        "<title>{}</title>\n<desc>{}</desc>\n",
+        escape(title),
+        escape(&description)
+    );
+    canvas.frame(bounds.0.unwrap_or_default(), &metadata, body, margin)
 }
 
 /// Text above horizontal parts and right of upright ones. Its estimated size grows the view.
