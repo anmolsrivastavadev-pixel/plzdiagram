@@ -47,13 +47,19 @@ fn generate(root: &Path) -> Result<String> {
     for name in files {
         let data = fs::read(root.join(&name))?;
         let href = escape(&name);
+        let source = escape(&serde_json::to_string(&serde_json::from_slice::<
+            serde_json::Value,
+        >(&data)?)?);
         let scene = if name.ends_with(".layout.json") {
             serde_json::from_slice::<ResolvedLayout>(&data)?
         } else {
             let spec: DiagramSpec = serde_json::from_slice(&data)?;
             if spec.domain != "electrical" {
                 let title = escape(spec.title.as_deref().unwrap_or(&name));
-                writeln!(other, r#"<a href="./{href}">{title} · JSON</a>"#)?;
+                writeln!(
+                    other,
+                    r#"<a href="./{href}" data-source="{source}">{title} · JSON</a>"#
+                )?;
                 continue;
             }
             layout(&spec).map_err(|issues| format!("{name} {issues:?}"))?
@@ -78,7 +84,7 @@ fn generate(root: &Path) -> Result<String> {
             cards,
             r#"<article data-tags="{keywords}">
 <button class="preview" aria-label="Enlarge {title}">{svg}</button>
-<div><span>{count:02} &nbsp; / &nbsp; {parts} parts</span> <a href="./{href}">JSON ↗</a></div>
+<div><span>{count:02} &nbsp; / &nbsp; {parts} parts</span> <a href="./{href}" data-source="{source}">JSON ↓</a></div>
 <h2>{title}</h2>
 </article>"#
         )?;
@@ -116,6 +122,10 @@ mod tests {
         assert!(!page.contains("series-loop.layout.json"));
         assert!(page.contains("href=\"./electrical/school/lamps-series.json\""));
         assert!(page.contains("href=\"./hello.json\""));
+        assert_eq!(
+            page.matches("data-source=").count(),
+            page.matches("href=\"./").count()
+        );
         assert_eq!(page, generate(&root).unwrap());
     }
 
