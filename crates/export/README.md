@@ -39,6 +39,16 @@ process umask, typically `0644`). Replacing a writable file preserves its
 read, write and execute bits. The replacement is a new file, so ownership
 and custom access control lists are not copied.
 
+## Colour themes
+
+Use `Canvas::light()` (the default) or `Canvas::dark()`. A custom RGB background
+automatically selects black or white ink. Transparent SVGs use `currentColor`
+and inherit the text colour when embedded inline.
+
+```sh
+cargo run --locked --bin render -- examples/electrical/meters.json meters-dark.svg --background '#111827'
+```
+
 ## Options
 
 | Option | Behavior |

@@ -31,6 +31,40 @@ pub(crate) fn num(value: f64) -> String {
 }
 
 impl Canvas {
+    /// A dark background with light linework for electrical drawings.
+    pub fn dark() -> Self {
+        Self {
+            background: Some([17, 24, 39]),
+            ..Self::default()
+        }
+    }
+
+    /// Choose the higher contrast foreground using relative sRGB luminance.
+    pub(crate) fn ink(&self) -> &'static str {
+        let Some(rgb) = self.background else {
+            return "black";
+        };
+        let [r, g, b] = rgb.map(|byte| {
+            let c = f64::from(byte) / 255.;
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        });
+        let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (luminance + 0.05).powi(2) < 1.05 * 0.05 {
+            "white"
+        } else {
+            "black"
+        }
+    }
+
+    /// Explicit light theme, matching the default canvas.
+    pub fn light() -> Self {
+        Self::default()
+    }
+
     pub(crate) fn frame(
         &self,
         [x0, y0, x1, y1]: [f64; 4],
@@ -101,8 +135,13 @@ impl Canvas {
                 )
             }
         };
+        // A transparent SVG inherits the surrounding document's text colour.
+        let color = self
+            .background
+            .map(|_| format!(r#" color="{}""#, self.ink()))
+            .unwrap_or_default();
         Ok(format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x} {y} {w} {h}\" width=\"{width}\" height=\"{height}\">\n{background}{body}</svg>\n"
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"{color} viewBox=\"{x} {y} {w} {h}\" width=\"{width}\" height=\"{height}\">\n{background}{body}</svg>\n"
         ))
     }
 }

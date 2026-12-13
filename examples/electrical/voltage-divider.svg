@@ -1,40 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -44.08 404 146.67" width="1212" height="440">
+<svg xmlns="http://www.w3.org/2000/svg" color="black" viewBox="-30 -44.08 404 146.67" width="1212" height="440">
 <rect x="-30" y="-44.08" width="404" height="146.67" fill="white"/>
-<g class="wires" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <polyline points="0,20 0,0 80,0"/>
 <polyline points="120,0 200,0 200,20"/>
 <polyline points="200,60 200,80 0,80 0,60"/>
 <polyline points="300,20 300,0 200,0 200,20"/>
 <polyline points="300,60 300,80 0,80 0,60"/>
 </g>
-<circle cx="200" cy="0" r="2.5" fill="black"/>
-<circle cx="200" cy="80" r="2.5" fill="black"/>
-<g class="part" data-node="B1" data-type="battery" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="200" cy="0" r="2.5" fill="currentColor"/>
+<circle cx="200" cy="80" r="2.5" fill="currentColor"/>
+<g class="part" data-node="B1" data-type="battery" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="0" y1="20" x2="0" y2="37"/>
 <line x1="0" y1="43" x2="0" y2="60"/>
 <line x1="9" y1="37" x2="-9" y2="37"/>
 <line x1="5" y1="43" x2="-5" y2="43" stroke-width="3"/>
 <path class="polarity" d="M-9 25h4M-7 23v4M-9 55h4" stroke-width="1"/>
-<text x="14" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">6 V</text>
+<text x="14" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">6 V</text>
 </g>
-<g class="part" data-node="R1" data-type="resistor" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<g class="part" data-node="R1" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="80" y1="0" x2="88" y2="0"/>
 <line x1="112" y1="0" x2="120" y2="0"/>
 <polygon points="88,-5 112,-5 112,5 88,5"/>
-<text x="100" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">R1 1 kΩ</text>
+<text x="100" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R1 1 kΩ</text>
 </g>
-<g class="part" data-node="R2" data-type="resistor" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<g class="part" data-node="R2" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="200" y1="20" x2="200" y2="28"/>
 <line x1="200" y1="52" x2="200" y2="60"/>
 <polygon points="205,28 205,52 195,52 195,28"/>
-<text x="214" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">R2 1 kΩ</text>
+<text x="214" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R2 1 kΩ</text>
 </g>
-<g class="part" data-node="V1" data-type="voltmeter" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<g class="part" data-node="V1" data-type="voltmeter" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="300" y1="20" x2="300" y2="30"/>
 <line x1="300" y1="50" x2="300" y2="60"/>
 <circle cx="300" cy="40" r="10"/>
-<text x="300" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="black" stroke="none">V</text>
+<text x="300" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="currentColor" stroke="none">V</text>
 <path class="polarity" d="M291 25h4M293 23v4M291 55h4" stroke-width="1"/>
-<text x="314" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="black" stroke="none">V1 3 V</text>
+<text x="314" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">V1 3 V</text>
 </g>
 </svg>
