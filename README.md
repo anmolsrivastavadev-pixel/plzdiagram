@@ -85,6 +85,9 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 | RC circuit | [JSON](examples/electrical/rc.json) | [SVG](examples/electrical/rc.svg) |
 | Ammeter and voltmeter | [JSON](examples/electrical/meters.json) | [SVG](examples/electrical/meters.svg) |
 
+Explore the [circuit gallery](docs/gallery.md) for five classroom examples with
+expandable JSON. Rebuild it with `python3 scripts/demo_gallery.py`.
+
 See the [export guide](crates/export/README.md) for Rust usage, options,
 limits and generated examples.
 
