@@ -2,6 +2,30 @@
 
 use plzdiagram_core::Issue;
 
+/// Palette and stroke preset for a drawing. The canvas determines the
+/// contrasting ink colour for each background.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Theme {
+    pub(crate) paper: [u8; 3],
+    pub(crate) heavy: bool,
+}
+
+impl Theme {
+    pub const LIGHT: Self = Self {
+        paper: [255; 3],
+        heavy: false,
+    };
+    pub const DARK: Self = Self {
+        paper: [17, 24, 39],
+        heavy: false,
+    };
+    /// Black ink and thicker strokes on white paper for worksheets.
+    pub const PRINT: Self = Self {
+        heavy: true,
+        ..Self::LIGHT
+    };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Canvas {
     pub width: Option<u32>,
@@ -20,7 +44,7 @@ impl Default for Canvas {
             height: None,
             scale: 1.0,
             padding: 20.0,
-            background: Some([255; 3]),
+            background: Some(Theme::LIGHT.paper),
         }
     }
 }
@@ -34,7 +58,7 @@ impl Canvas {
     /// A dark background with light linework for electrical drawings.
     pub fn dark() -> Self {
         Self {
-            background: Some([17, 24, 39]),
+            background: Some(Theme::DARK.paper),
             ..Self::default()
         }
     }
