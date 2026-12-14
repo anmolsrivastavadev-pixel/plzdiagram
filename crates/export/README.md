@@ -41,6 +41,21 @@ and custom access control lists are not copied.
 
 ## Colour themes
 
+For worksheets, set the Rust drawing option `theme` to `Some(Theme::PRINT)`.
+The print preset uses thicker black lines on white paper. `Theme::LIGHT` and
+`Theme::DARK` select the screen palettes. All three work with SVG, PNG and PDF.
+
+```rust
+use plzdiagram_export::{DrawingOptions, ExportFormat, ExportOptions, Theme};
+
+let worksheet = DrawingOptions {
+    theme: Some(Theme::PRINT),
+    ..Default::default()
+};
+let pdf = ExportOptions::default().export_with_options(layout, ExportFormat::Pdf, worksheet)?;
+```
+
+Leave `theme` unset to use the canvas background.
 Use `Canvas::light()` (the default) or `Canvas::dark()`. A custom RGB background
 automatically selects black or white ink. Transparent SVGs use `currentColor`
 and inherit the text colour when embedded inline.
@@ -88,8 +103,9 @@ Usage, file and conversion errors use stderr and exit 2.
 ## Output and limits
 
 - [SVG](../../examples/electrical/series-loop.svg) preserves text and uses the
-  viewer's sans-serif font. The drawing uses component labels or IDs and
-  estimates text bounds. Very long labels can overlap adjacent parts.
+  viewer's sans-serif font. The renderer estimates label bounds, checks each
+  side of the part for free space and expands the drawing if needed.
+  Font metrics can vary between viewers.
 - [PNG](../../examples/electrical/series-loop.png) uses resvg with antialiasing.
   Limits are 16,384 pixels per side and 32 million pixels total, before allocation.
 - [PDF](../../examples/electrical/series-loop.pdf) uses svg2pdf at 96 CSS pixels
