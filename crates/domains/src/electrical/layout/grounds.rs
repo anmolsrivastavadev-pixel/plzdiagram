@@ -1,7 +1,7 @@
 //! Extend the return net below the circuit without adding synthetic spec edges.
 use super::{
-    Circuit, DiagramSpec, GRID, Geometry, HALF_SHORT, Placement, Point, ResolvedLayout, Tree,
-    column_width, place,
+    Circuit, DiagramSpec, GRID, HALF_SHORT, Issue, Placement, Point, Scene, Tree, column_width,
+    place, unsupported,
 };
 use std::collections::BTreeMap;
 
@@ -9,7 +9,7 @@ pub(super) fn place_with_references(
     spec: &DiagramSpec,
     mut circuit: Circuit,
     tree: &Tree,
-) -> ResolvedLayout {
+) -> Result<Scene<Point>, Issue> {
     let is_ground = |index: usize| spec.nodes[index].kind == "ground";
     if !spec.nodes.iter().any(|node| node.kind == "ground") {
         return place(spec, &circuit, tree);
@@ -30,10 +30,7 @@ pub(super) fn place_with_references(
             }
         }
     }
-    let mut layout = place(spec, &circuit, tree);
-    let Geometry::Plane(scene) = &mut layout.geometry else {
-        unreachable!()
-    };
+    let mut scene = place(spec, &circuit, tree)?;
     let bottom = scene
         .routes
         .iter()
@@ -54,18 +51,38 @@ pub(super) fn place_with_references(
         );
         x += column_width(spec, index);
     }
-    let pin = |i: usize| scene.nodes[&spec.nodes[i].id].ports["gnd"];
-    let source = scene.nodes[&spec.nodes[circuit.battery].id].ports["negative"];
+    let pin = |i: usize, port: &str| {
+        let id = &spec.nodes[i].id;
+        scene
+            .nodes
+            .get(id)
+            .and_then(|part| part.ports.get(port))
+            .copied()
+            .ok_or_else(|| {
+                unsupported(
+                    format!("/nodes/{i}"),
+                    format!("Cannot find '{id}.{port}' on the return rail."),
+                    "Connect each ground pin to the battery's negative terminal.",
+                )
+            })
+    };
+    let source = pin(circuit.battery, "negative")?;
     for (index, [a, b]) in taps {
-        let route = &mut scene.routes[index];
+        let route = scene.routes.get_mut(index).ok_or_else(|| {
+            unsupported(
+                format!("/edges/{index}"),
+                "The ground wire has no route to the return rail.".into(),
+                "Wire the ground directly to the battery's negative terminal.",
+            )
+        })?;
         if is_ground(a.0) && is_ground(b.0) {
-            let (p, q) = (pin(a.0), pin(b.0));
+            let (p, q) = (pin(a.0, "gnd")?, pin(b.0, "gnd")?);
             *route = vec![p, [p[0], rail], [q[0], rail], q];
             continue;
         }
         let reverse = is_ground(a.0);
         let (from, ground) = if reverse { (b, a) } else { (a, b) };
-        let end = pin(ground.0);
+        let end = pin(ground.0, "gnd")?;
         if from == negative {
             *route = vec![source];
         } else {
@@ -83,7 +100,7 @@ pub(super) fn place_with_references(
             route.reverse();
         }
     }
-    layout
+    Ok(scene)
 }
 
 fn extend(route: &mut Vec<Point>, next: Point) {
