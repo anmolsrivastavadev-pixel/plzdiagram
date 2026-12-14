@@ -1,0 +1,16 @@
+{
+  "domain": "electrical",
+  "title": "Charging a capacitor through a resistor",
+  "nodes": [
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 5}},
+    {"id": "S1", "type": "switch", "props": {"state": "closed"}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 10000}},
+    {"id": "C1", "type": "capacitor", "props": {"capacitance_f": 0.0001}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "S1.a"},
+    {"from": "S1.b", "to": "R1.a"},
+    {"from": "R1.b", "to": "C1.a"},
+    {"from": "C1.b", "to": "B1.negative"}
+  ]
+}
