@@ -1,6 +1,11 @@
 //! Draw a laid-out circuit as SVG with IEC textbook symbols. The text is built by
 //! hand, and numbers are always formatted the same way, so output is byte-stable.
 
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::unreachable)
+)]
+
 use std::fmt::Write;
 
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
@@ -116,7 +121,11 @@ fn junctions(routes: &[Vec<Point>]) -> Vec<Point> {
             });
         }
     }
-    vertices.sort_unstable_by(|a, b| a.at.partial_cmp(&b.at).unwrap());
+    // Geometry validation rejects non-finite coordinates. Treat signed
+    // zeros as equal so they still count as the same junction.
+    let compare = |a: f64, b: f64| (a + 0.).total_cmp(&(b + 0.));
+    vertices
+        .sort_unstable_by(|a, b| compare(a.at[0], b.at[0]).then_with(|| compare(a.at[1], b.at[1])));
     vertices.dedup_by(|later, first| {
         if later.at != first.at {
             return false;
@@ -131,7 +140,7 @@ fn junctions(routes: &[Vec<Point>]) -> Vec<Point> {
     // passing through a vertex, even if several routes trace that rail.
     for axis in [1, 0] {
         if axis == 0 {
-            vertices.sort_by(|a, b| a.at[1].partial_cmp(&b.at[1]).unwrap());
+            vertices.sort_by(|a, b| compare(a.at[1], b.at[1]));
         }
         for line in vertices.chunk_by_mut(|a, b| a.at[1 - axis] == b.at[1 - axis]) {
             let mut end = f64::NEG_INFINITY;
@@ -262,10 +271,16 @@ pub fn draw_with_options(
     let canvas = &page;
     let stroke = style.lines();
     let mut bounds = Bounds(None);
+    let write_error = |_: std::fmt::Error| Issue {
+        code: "svg_format_error",
+        path: "/geometry/scene".into(),
+        message: "Could not write the drawing as SVG.".into(),
+        hint: "Check the scene coordinates and labels before exporting again.".into(),
+    };
     let mut body = format!("<g class=\"wires\" {stroke}>\n");
     for route in &scene.routes {
         route.iter().for_each(|&point| bounds.add(point));
-        writeln!(body, r#"<polyline points="{}"/>"#, points(route)).unwrap();
+        writeln!(body, r#"<polyline points="{}"/>"#, points(route)).map_err(write_error)?;
     }
     body.push_str("</g>\n");
 
@@ -278,7 +293,7 @@ pub fn draw_with_options(
             body,
             r#"<circle cx="{x}" cy="{y}" r="{radius}" fill="currentColor"/>"#
         )
-        .unwrap();
+        .map_err(write_error)?;
     }
 
     for (id, placement) in &scene.nodes {
@@ -296,12 +311,12 @@ pub fn draw_with_options(
             body,
             r#"<g class="part" data-node="{id}" data-type="{kind_attr}" {stroke}>"#
         )
-        .unwrap();
+        .map_err(write_error)?;
         for shape in symbol(node, placement, &mut bounds, style) {
-            writeln!(body, "{shape}").unwrap();
+            writeln!(body, "{shape}").map_err(write_error)?;
         }
         if let Some(marks) = polarity(kind, placement, &mut bounds, style) {
-            writeln!(body, "{marks}").unwrap();
+            writeln!(body, "{marks}").map_err(write_error)?;
         }
         bounds.add(placement.min);
         bounds.add(placement.max);
@@ -324,7 +339,11 @@ pub fn draw_with_options(
         baseline += size + 2. * GAP;
         bounds.add([center - half, baseline - size]);
         bounds.add([center + half, baseline + size * 0.4]);
-        writeln!(body,r#"<text x="{}" y="{}" text-anchor="middle" font-family="sans-serif" font-size="{}" font-weight="{weight}" fill="currentColor">{}</text>"#,num(center),num(baseline),num(size),escape(text)).unwrap();
+        writeln!(
+            body,
+            r#"<text x="{}" y="{}" text-anchor="middle" font-family="sans-serif" font-size="{}" font-weight="{weight}" fill="currentColor">{}</text>"#,
+            num(center), num(baseline), num(size), escape(text)
+        ).map_err(write_error)?;
     }
     // The input title is optional presentation text. By default the
     // accessible name is a concise summary of the actual components.
@@ -434,9 +453,9 @@ fn polarity(
         let [x, y] = [0, 1].map(|i| pin[i] + (other[i] - pin[i]) * 0.125 + offset[i]);
         bounds.add([x - 2., y - 2.]);
         bounds.add([x + 2., y + 2.]);
-        write!(path, "M{} {}h4", num(x - 2.), num(y)).unwrap();
+        path.push_str(&format!("M{} {}h4", num(x - 2.), num(y)));
         if positive {
-            write!(path, "M{} {}v4", num(x), num(y - 2.)).unwrap();
+            path.push_str(&format!("M{} {}v4", num(x), num(y - 2.)));
         }
     }
     Some(format!(
@@ -558,7 +577,7 @@ fn symbol(
             let mut path = format!("M{x} {y}");
             for t in [-6.0, 0.0, 6.0, 12.0] {
                 let [x, y] = at(t, 0.0).map(num);
-                write!(path, " A3 3 0 0 {sweep} {x} {y}").unwrap();
+                path.push_str(&format!(" A3 3 0 0 {sweep} {x} {y}"));
             }
             let mut shapes = leads(-12.0, 12.0).to_vec();
             shapes.push(format!(r#"<path d="{path}"/>"#));
@@ -602,6 +621,16 @@ mod tests {
             vec![[10., 0.], [10., 5.]],
         ];
         assert_eq!(junctions(&routes), [[10., 0.], [20., 0.]]);
+    }
+
+    #[test]
+    fn signed_zero_coordinates_share_a_junction() {
+        let routes = [
+            vec![[-4., 0.], [-0., 0.]],
+            vec![[0., -0.], [4., 0.]],
+            vec![[0., 0.], [0., 4.]],
+        ];
+        assert_eq!(junctions(&routes), [[0., 0.]]);
     }
 
     #[test]
