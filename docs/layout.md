@@ -32,7 +32,7 @@ In this example, the first edge runs from `B1.positive` to `R1.a`.
 Under `geometry.scene.routes[0]` you will find
 
 ```json
-[[0, 60], [0, 0], [60, 0]]
+[[0, 60], [0, 0], [80, 0]]
 ```
 
 Start at the battery, go up to the top-left corner, then turn right toward
@@ -89,6 +89,32 @@ its second pin. The engine removes redundant points on straight segments.
 Several routes can follow the same rail. Their input order stays intact
 so the viewer can match route number `i` to edge number `i`. A junction
 dot marks three or more distinct wire directions at a route vertex.
+
+## Labels, themes and alternative text
+
+The renderer tries to place each component label above, below, to the
+left and then to the right of its symbol. It estimates the text bounds
+from the font size and glyphs and checks them against every wire, symbol
+and earlier label. If all four positions are blocked, the label goes
+above that column and the page grows to include it.
+
+Use `DrawingOptions` with `draw_with_options` in Rust to choose a preset.
+`Theme::LIGHT` draws black on white, `Theme::DARK` draws white on dark
+blue and `Theme::PRINT` uses heavier black lines for worksheets. Leaving
+the theme unset preserves the canvas background, which defaults to white.
+
+```rust
+use plzdiagram_domains::electrical::svg::{DrawingOptions, Theme};
+
+let options = DrawingOptions {
+    theme: Some(Theme::PRINT),
+    ..DrawingOptions::default()
+};
+```
+
+Every SVG includes a title and a description. The description follows
+the electrical path, names the components in each parallel branch and
+expands units such as `µF` into words for screen readers.
 
 ## Try it
 

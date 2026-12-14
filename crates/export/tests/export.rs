@@ -28,11 +28,11 @@ fn svg_matches_golden_and_png_contains_symbols_and_text() {
         include_str!("../../../examples/electrical/series-loop.svg").replace("\r\n", "\n")
     );
     let image = raster(Canvas::default());
-    assert_eq!((image.width(), image.height()), (792, 672));
+    assert_eq!((image.width(), image.height()), (909, 678));
     assert_eq!(image.pixel(0, 0).unwrap().red(), 255);
     // Top wire, then the isolated "470 Ω" label above it.
-    assert_eq!(image.pixel(150, 132).unwrap().red(), 0);
-    assert!((50..100).any(|y| (260..400).any(|x| image.pixel(x, y).unwrap().red() < 128)));
+    assert_eq!(image.pixel(300, 138).unwrap().red(), 0);
+    assert!((50..100).any(|y| (460..580).any(|x| image.pixel(x, y).unwrap().red() < 128)));
     for format in [Svg, Png, LayoutJson] {
         assert_eq!(
             options.export(&example(), format).unwrap(),
@@ -44,9 +44,9 @@ fn svg_matches_golden_and_png_contains_symbols_and_text() {
 #[test]
 fn sizing_letterboxing_and_alpha() {
     for (width, height, scale, expected) in [
-        (Some(396), None, 1.0, (396, 336)),
-        (None, Some(336), 2.0, (792, 672)),
-        (None, None, 2.0, (1584, 1344)),
+        (Some(303), None, 1.0, (303, 226)),
+        (None, Some(339), 2.0, (909, 678)),
+        (None, None, 2.0, (1818, 1356)),
         (Some(500), Some(200), 1.0, (500, 200)),
     ] {
         let image = raster(Canvas {
@@ -266,9 +266,9 @@ fn parallel_circuit_exports_share_the_resolved_ladder() {
     let options = ExportOptions::default();
     let bytes = options.export(&diagram, Png).unwrap();
     let image = Pixmap::decode_png(&bytes).unwrap();
-    assert_eq!((image.width(), image.height()), (1252, 440));
+    assert_eq!((image.width(), image.height()), (1269, 446));
     let pdf = options.export(&diagram, Pdf).unwrap();
-    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 939 330]"));
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 951.75 334.5]"));
     let json = options.export(&diagram, LayoutJson).unwrap();
     assert_eq!(json, serde_json::to_vec(&diagram).unwrap());
     let svg = options.export(&diagram, Svg).unwrap();
@@ -341,7 +341,7 @@ fn caption_options_apply_to_drawing_formats_only() {
             .unwrap()
             .contains(">Series loop</text>")
     );
-    assert!(Pixmap::decode_png(&export(Png).unwrap()).unwrap().height() > 672);
+    assert!(Pixmap::decode_png(&export(Png).unwrap()).unwrap().height() > 678);
     assert!(export(Pdf).unwrap().starts_with(b"%PDF"));
     assert!(export(LayoutJson).is_err());
 }
@@ -393,4 +393,31 @@ fn contrast_and_text_size_are_independent() {
             }
         }
     }
+}
+
+#[test]
+fn print_preset_overrides_dark_paper_for_worksheets() {
+    use plzdiagram_export::{DrawingOptions, Theme};
+
+    let options = ExportOptions {
+        canvas: Canvas::dark(),
+        ..Default::default()
+    };
+    let scene = example();
+    let draw = |format, theme| {
+        let drawing = DrawingOptions {
+            theme: Some(theme),
+            ..Default::default()
+        };
+        options
+            .export_with_options(&scene, format, drawing)
+            .unwrap()
+    };
+    let ink = |theme| {
+        let page = Pixmap::decode_png(&draw(Png, theme)).unwrap();
+        assert_eq!(page.pixel(0, 0).unwrap().red(), 255);
+        page.pixels().iter().filter(|p| p.red() < 128).count()
+    };
+    assert!(ink(Theme::PRINT) > ink(Theme::LIGHT));
+    assert!(draw(Pdf, Theme::PRINT).starts_with(b"%PDF"));
 }

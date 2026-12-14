@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-30 -44 264 224" width="792" height="672">
+<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-73 -46 303 226" width="909" height="678">
 <title>Electrical circuit with battery and lamp</title>
-<desc>The circuit runs from the positive terminal of battery B1 (6 V) through lamp L1 3 V, then lamp L2 3 V to the negative terminal.</desc>
-<rect x="-30" y="-44" width="264" height="224" fill="white"/>
+<desc>The circuit runs from the positive terminal of battery B1 (6 volts) in series through lamp L1 (3 volts), then lamp L2 (3 volts) to the negative terminal.</desc>
+<rect x="-73" y="-46" width="303" height="226" fill="white"/>
 <g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<polyline points="0,60 0,0 60,0"/>
-<polyline points="100,0 160,0 160,60"/>
-<polyline points="160,100 160,160 0,160 0,100"/>
+<polyline points="0,60 0,0 80,0"/>
+<polyline points="120,0 200,0 200,60"/>
+<polyline points="200,100 200,160 0,160 0,100"/>
 </g>
 <g class="part" data-node="B1" data-type="battery" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="0" y1="60" x2="0" y2="77"/>
@@ -13,22 +13,22 @@
 <line x1="9" y1="77" x2="-9" y2="77"/>
 <line x1="5" y1="83" x2="-5" y2="83" stroke-width="3"/>
 <path class="polarity" d="M-9 65h4M-7 63v4M-9 95h4" stroke-width="1"/>
-<text x="14" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">6 V</text>
+<text class="part-label" x="-33.5" y="80" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">B1 6 V</text>
 </g>
 <g class="part" data-node="L1" data-type="lamp" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="60" y1="0" x2="70" y2="0"/>
-<line x1="90" y1="0" x2="100" y2="0"/>
-<circle cx="80" cy="0" r="10"/>
-<line x1="72.93" y1="-7.07" x2="87.07" y2="7.07"/>
-<line x1="72.93" y1="7.07" x2="87.07" y2="-7.07"/>
-<text x="80" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">L1 3 V</text>
+<line x1="80" y1="0" x2="90" y2="0"/>
+<line x1="110" y1="0" x2="120" y2="0"/>
+<circle cx="100" cy="0" r="10"/>
+<line x1="92.93" y1="-7.07" x2="107.07" y2="7.07"/>
+<line x1="92.93" y1="7.07" x2="107.07" y2="-7.07"/>
+<text class="part-label" x="100" y="-20" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">L1 3 V</text>
 </g>
 <g class="part" data-node="L2" data-type="lamp" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="160" y1="60" x2="160" y2="70"/>
-<line x1="160" y1="90" x2="160" y2="100"/>
-<circle cx="160" cy="80" r="10"/>
-<line x1="167.07" y1="72.93" x2="152.93" y2="87.07"/>
-<line x1="152.93" y1="72.93" x2="167.07" y2="87.07"/>
-<text x="174" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">L2 3 V</text>
+<line x1="200" y1="60" x2="200" y2="70"/>
+<line x1="200" y1="90" x2="200" y2="100"/>
+<circle cx="200" cy="80" r="10"/>
+<line x1="207.07" y1="72.93" x2="192.93" y2="87.07"/>
+<line x1="192.93" y1="72.93" x2="207.07" y2="87.07"/>
+<text class="part-label" x="166.5" y="80" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">L2 3 V</text>
 </g>
 </svg>

@@ -1,52 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-30 -44.08 417.33 146.67" width="1252" height="440">
+<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-73 -46.08 423 148.67" width="1269" height="446">
 <title>Electrical circuit with battery, resistor and LED</title>
-<desc>The circuit runs from the positive terminal of battery B1 (9 V) through resistor R1 220 Ω, then 2 parallel branches (LED D1 Red) and (LED D2 Green) to the negative terminal.</desc>
-<rect x="-30" y="-44.08" width="417.33" height="146.67" fill="white"/>
+<desc>The circuit runs from the positive terminal of battery B1 (9 volts) in series through resistor R1 (220 ohms), then 2 parallel branches (LED D1 (Red)) and (LED D2 (Green)) to the negative terminal.</desc>
+<rect x="-73" y="-46.08" width="423" height="148.67" fill="white"/>
 <g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<polyline points="0,20 0,0 80,0"/>
-<polyline points="120,0 200,0 200,20"/>
-<polyline points="120,0 300,0 300,20"/>
-<polyline points="200,60 200,80 0,80 0,60"/>
-<polyline points="300,60 300,80 0,80 0,60"/>
+<polyline points="0,20 0,0 100,0"/>
+<polyline points="140,0 220,0 220,20"/>
+<polyline points="140,0 320,0 320,20"/>
+<polyline points="220,60 220,80 0,80 0,60"/>
+<polyline points="320,60 320,80 0,80 0,60"/>
 </g>
-<circle cx="200" cy="0" r="2.5" fill="currentColor"/>
-<circle cx="200" cy="80" r="2.5" fill="currentColor"/>
+<circle cx="220" cy="0" r="2.5" fill="currentColor"/>
+<circle cx="220" cy="80" r="2.5" fill="currentColor"/>
 <g class="part" data-node="B1" data-type="battery" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="0" y1="20" x2="0" y2="37"/>
 <line x1="0" y1="43" x2="0" y2="60"/>
 <line x1="9" y1="37" x2="-9" y2="37"/>
 <line x1="5" y1="43" x2="-5" y2="43" stroke-width="3"/>
 <path class="polarity" d="M-9 25h4M-7 23v4M-9 55h4" stroke-width="1"/>
-<text x="14" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">9 V</text>
+<text class="part-label" x="-33.5" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">B1 9 V</text>
 </g>
 <g class="part" data-node="D1" data-type="led" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="200" y1="20" x2="200" y2="34"/>
-<line x1="200" y1="46" x2="200" y2="60"/>
-<polygon points="206,34 200,46 194,34"/>
-<line x1="206" y1="46" x2="194" y2="46"/>
-<line x1="193.5" y1="35" x2="190" y2="38.5" stroke-width="0.75"/>
-<polyline points="190,36 190,38.5 192.5,38.5" stroke-width="0.75"/>
-<line x1="193.5" y1="40" x2="190" y2="43.5" stroke-width="0.75"/>
-<polyline points="190,41 190,43.5 192.5,43.5" stroke-width="0.75"/>
-<path class="polarity" d="M191 25h4M193 23v4M191 55h4" stroke-width="1"/>
-<text x="214" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D1 Red</text>
+<line x1="220" y1="20" x2="220" y2="34"/>
+<line x1="220" y1="46" x2="220" y2="60"/>
+<polygon points="226,34 220,46 214,34"/>
+<line x1="226" y1="46" x2="214" y2="46"/>
+<line x1="213.5" y1="35" x2="210" y2="38.5" stroke-width="0.75"/>
+<polyline points="210,36 210,38.5 212.5,38.5" stroke-width="0.75"/>
+<line x1="213.5" y1="40" x2="210" y2="43.5" stroke-width="0.75"/>
+<polyline points="210,41 210,43.5 212.5,43.5" stroke-width="0.75"/>
+<path class="polarity" d="M211 25h4M213 23v4M211 55h4" stroke-width="1"/>
+<text class="part-label" x="185" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D1 Red</text>
 </g>
 <g class="part" data-node="D2" data-type="led" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="300" y1="20" x2="300" y2="34"/>
-<line x1="300" y1="46" x2="300" y2="60"/>
-<polygon points="306,34 300,46 294,34"/>
-<line x1="306" y1="46" x2="294" y2="46"/>
-<line x1="293.5" y1="35" x2="290" y2="38.5" stroke-width="0.75"/>
-<polyline points="290,36 290,38.5 292.5,38.5" stroke-width="0.75"/>
-<line x1="293.5" y1="40" x2="290" y2="43.5" stroke-width="0.75"/>
-<polyline points="290,41 290,43.5 292.5,43.5" stroke-width="0.75"/>
-<path class="polarity" d="M291 25h4M293 23v4M291 55h4" stroke-width="1"/>
-<text x="314" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D2 Green</text>
+<line x1="320" y1="20" x2="320" y2="34"/>
+<line x1="320" y1="46" x2="320" y2="60"/>
+<polygon points="326,34 320,46 314,34"/>
+<line x1="326" y1="46" x2="314" y2="46"/>
+<line x1="313.5" y1="35" x2="310" y2="38.5" stroke-width="0.75"/>
+<polyline points="310,36 310,38.5 312.5,38.5" stroke-width="0.75"/>
+<line x1="313.5" y1="40" x2="310" y2="43.5" stroke-width="0.75"/>
+<polyline points="310,41 310,43.5 312.5,43.5" stroke-width="0.75"/>
+<path class="polarity" d="M311 25h4M313 23v4M311 55h4" stroke-width="1"/>
+<text class="part-label" x="278" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D2 Green</text>
 </g>
 <g class="part" data-node="R1" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="80" y1="0" x2="88" y2="0"/>
-<line x1="112" y1="0" x2="120" y2="0"/>
-<polygon points="88,-5 112,-5 112,5 88,5"/>
-<text x="100" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R1 220 Ω</text>
+<line x1="100" y1="0" x2="108" y2="0"/>
+<line x1="132" y1="0" x2="140" y2="0"/>
+<polygon points="108,-5 132,-5 132,5 108,5"/>
+<text class="part-label" x="120" y="-20" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R1 220 Ω</text>
 </g>
 </svg>

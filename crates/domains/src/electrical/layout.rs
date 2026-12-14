@@ -135,7 +135,7 @@ pub(super) fn part_label(node: &plzdiagram_core::Node) -> String {
     let value = node
         .label
         .clone()
-        .filter(|s| !s.trim().is_empty())
+        .filter(|s| !s.trim().is_empty() && s.trim() != id)
         .or_else(|| match node.kind.as_str() {
             "resistor" => quantity("resistance_ohm", "Ω"),
             "battery" => quantity("voltage_v", "V"),
@@ -148,16 +148,18 @@ pub(super) fn part_label(node: &plzdiagram_core::Node) -> String {
                 .or_else(|| quantity("range_a", "A").map(|v| format!("{v} range"))),
             "voltmeter" => quantity("reading_v", "V")
                 .or_else(|| quantity("range_v", "V").map(|v| format!("{v} range"))),
-            "switch" => node.props.get("state")?.as_str().map(String::from),
+            "switch" => Some(
+                node.props
+                    .get("state")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("open")
+                    .to_owned(),
+            ),
             _ => None,
         });
     match value {
         None => id.clone(),
-        Some(text)
-            if node.kind == SOURCE || text.split_whitespace().next() == Some(id.as_str()) =>
-        {
-            text
-        }
+        Some(text) if text.split_whitespace().next() == Some(id.as_str()) => text,
         Some(text) => format!("{id} {text}"),
     }
 }
@@ -492,8 +494,15 @@ fn snap(value: f64) -> f64 {
 fn spread(k: usize, count: usize, length: f64) -> f64 {
     // Quantize the pitch once, then center the entire row. Rounding
     // each position independently gives alternating short and long gaps.
-    let pitch = (length / (count + 1) as f64 / GRID).floor() * GRID;
-    let start = snap((length - (count - 1) as f64 * pitch) / 2.0);
+    // An even row straddles the centre, so each half pitch must also
+    // land on the grid when the centre is a grid point.
+    let step = if count.is_multiple_of(2) {
+        2. * GRID
+    } else {
+        GRID
+    };
+    let pitch = (length / (count + 1) as f64 / step).floor() * step;
+    let start = (length - (count - 1) as f64 * pitch) / 2.0;
     start + k as f64 * pitch
 }
 
@@ -568,12 +577,15 @@ impl Sheet<'_> {
                 label_width(&part_label(&self.spec.nodes[node])) + 2.0 * LABEL_GAP
             })
             .fold(SLOT, f64::max);
-        let width = if top.max(bottom) == 1 {
-            (pitch / (2.0 * GRID)).ceil() * 2.0 * GRID
+        // Round after accounting for the source label. Both rows can then
+        // share an exact centre even when one row has a single component.
+        let row_width = if top == 1 {
+            pitch
         } else {
-            (pitch / GRID).ceil() * GRID * (top.max(bottom) + 1) as f64
+            (pitch / (2. * GRID)).ceil() * 2. * GRID * (top + 1) as f64
         };
-        let width = width.max(column_width(self.spec, battery) + SLOT);
+        let needed = row_width.max(column_width(self.spec, battery) + SLOT);
+        let width = (needed / (2.0 * GRID)).ceil() * 2.0 * GRID;
         let height = SLOT * (right.max(1) + 1) as f64;
         let corners = [[0.0, 0.0], [width, 0.0], [width, height], [0.0, height]];
 
@@ -767,17 +779,60 @@ impl Sheet<'_> {
     }
 }
 
+/// Expand engineering notation for screen readers. Keep free-form labels
+/// verbatim when they do not start with a number and a recognised unit.
+fn spoken_value(value: &str) -> String {
+    let mut words = value.split_whitespace();
+    let (Some(number), Some(unit)) = (words.next(), words.next()) else {
+        return value.to_owned();
+    };
+    let Ok(amount) = number.parse::<f64>() else {
+        return value.to_owned();
+    };
+    let mut chars = unit.chars();
+    let name = match chars.next_back() {
+        Some('V') => "volt",
+        Some('A') => "ampere",
+        Some('Ω') => "ohm",
+        Some('F') => "farad",
+        Some('H') => "henry",
+        Some('W') => "watt",
+        _ => return value.to_owned(),
+    };
+    let prefix = match chars.as_str() {
+        "" => "",
+        "M" => "mega",
+        "k" => "kilo",
+        "m" => "milli",
+        "µ" => "micro",
+        "n" => "nano",
+        "p" => "pico",
+        _ => return value.to_owned(),
+    };
+    match (words.next(), words.next()) {
+        (Some("range"), None) => format!("{number} {prefix}{name} range"),
+        (None, None) => {
+            let plural = if amount.abs() == 1. { "" } else { "s" };
+            format!("{number} {prefix}{name}{plural}")
+        }
+        _ => value.to_owned(),
+    }
+}
+
 /// Describe paths in electrical order, including nested branches. Imported
 /// scenes may only show isolated symbols, so keep an inventory fallback.
 pub(super) fn description(spec: &DiagramSpec) -> String {
     fn part(n: &plzdiagram_core::Node) -> String {
         let kind = if n.kind == "led" { "LED" } else { &n.kind };
         let label = part_label(n);
-        if n.kind == SOURCE && label != n.id {
-            format!("battery {} ({label})", n.id)
-        } else {
-            format!("{kind} {label}")
-        }
+        let Some(value) = label
+            .strip_prefix(&n.id)
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        else {
+            return format!("{kind} {label}");
+        };
+        format!("{kind} {} ({})", n.id, spoken_value(value))
     }
     fn path(tree: &Tree, spec: &DiagramSpec) -> String {
         match tree {
@@ -806,8 +861,13 @@ pub(super) fn description(spec: &DiagramSpec) -> String {
         && let Ok(tree) = reduce(spec, &circuit)
     {
         let source = part(&spec.nodes[circuit.battery]);
+        let order = if matches!(tree, Tree::Series(_)) {
+            " in series"
+        } else {
+            ""
+        };
         let mut text = format!(
-            "The circuit runs from the positive terminal of {source} through {} to the negative terminal.",
+            "The circuit runs from the positive terminal of {source}{order} through {} to the negative terminal.",
             path(&tree, spec)
         );
         for ground in spec.nodes.iter().filter(|node| node.kind == "ground") {

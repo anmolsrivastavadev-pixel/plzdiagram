@@ -246,7 +246,7 @@ fn values_use_engineering_units_and_respect_display_text() {
         node.label = None;
     }
     let text = svg(&scene);
-    assert!(text.contains(">9 V</text>"));
+    assert!(text.contains(">B1 9 V</text>"));
     assert!(text.contains(">R1 470 Ω</text>"));
     assert!(text.contains(">D1 red</text>"));
     scene.spec.nodes[1].label = Some("R1 1 kΩ".into());
@@ -275,8 +275,13 @@ fn polarity_follows_the_named_pins() {
         }
     }
     let reversed = svg(&layout(&circuit.spec).unwrap());
-    assert!(original.contains("M151 65h4M153 63v4M151 95h4"));
-    assert!(reversed.contains("M151 95h4M153 93v4M151 65h4"));
+    let Geometry::Plane(scene) = &circuit.geometry else {
+        panic!()
+    };
+    let x = scene.nodes["D1"].ports["anode"][0] - 9.;
+    let plus = x + 2.;
+    assert!(original.contains(&format!("M{x} 65h4M{plus} 63v4M{x} 95h4")));
+    assert!(reversed.contains(&format!("M{x} 95h4M{plus} 93v4M{x} 65h4")));
 }
 
 #[test]
@@ -325,7 +330,7 @@ fn accessible_text_follows_the_circuit_and_escapes_titles() {
     let image = svg(&scene);
     assert_eq!(image, expected);
     assert!(image.contains("<title>Electrical circuit with battery, resistor and LED</title>"));
-    assert!(image.contains("resistor R1 470 Ω, then LED D1 Red"));
+    assert!(image.contains("resistor R1 (470 ohms), then LED D1 (Red)"));
     assert!(image.find("<desc>").unwrap() < image.find("<rect ").unwrap());
     use plzdiagram_domains::{
         electrical::svg::{DrawingOptions, draw_with_options},
@@ -358,6 +363,52 @@ fn description_distinguishes_a_parallel_meter_and_series_loads() {
         serde_json::from_str(include_str!("../../../examples/electrical/meters.json")).unwrap();
     let image = svg(&layout(&spec).unwrap());
     assert!(image.contains("2 parallel branches"));
-    assert!(image.contains("resistor R1 100 Ω, then resistor R2 200 Ω"));
+    assert!(image.contains("resistor R1 (100 ohms), then resistor R2 (200 ohms)"));
     assert!(image.contains("(voltmeter V1"));
+}
+
+#[test]
+fn theme_overrides_only_palette_and_stroke_weight() {
+    use plzdiagram_domains::{
+        electrical::svg::{DrawingOptions, Theme, draw_with_options},
+        svg::Canvas,
+    };
+    let scene = example();
+    let canvas = Canvas {
+        width: Some(620),
+        ..Canvas::dark()
+    };
+    let render = |theme| {
+        draw_with_options(
+            &scene,
+            &canvas,
+            0.,
+            DrawingOptions {
+                theme,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    let light = render(Some(Theme::LIGHT));
+    let print = render(Some(Theme::PRINT));
+    assert_eq!(render(None), render(Some(Theme::DARK)));
+    assert!(light.contains(r#"color="black""#));
+    assert!(light.contains(r#"stroke-width="1.5""#));
+    assert!(print.contains(r#"color="black""#));
+    assert!(print.contains(r#"fill="white""#));
+    assert!(print.contains(r#"stroke-width="2.25""#));
+    assert!(print.contains(r#"width="620""#));
+}
+
+#[test]
+fn accessible_text_names_the_units_and_preserves_custom_names() {
+    let spec = serde_json::from_str(include_str!("../../../examples/electrical/rc.json")).unwrap();
+    let mut circuit = layout(&spec).unwrap();
+    let rendered = svg(&circuit);
+    assert!(rendered.contains("battery B1 (5 volts) in series"));
+    assert!(rendered.contains("resistor R1 (10 kiloohms)"));
+    assert!(rendered.contains("capacitor C1 (100 microfarads)"));
+    circuit.spec.nodes[1].label = Some("Input & feedback".into());
+    assert!(svg(&circuit).contains("resistor R1 (Input &amp; feedback)"));
 }

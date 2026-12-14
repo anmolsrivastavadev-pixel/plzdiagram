@@ -1,37 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-30 -22.5 284 125" width="852" height="375">
+<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-73 -22.5 303 125" width="909" height="375">
 <title>Electrical circuit with battery and lamp</title>
-<desc>The circuit runs from the positive terminal of battery B1 (6 V) through 2 parallel branches (lamp L1 6 V) and (lamp L2 6 V) to the negative terminal.</desc>
-<rect x="-30" y="-22.5" width="284" height="125" fill="white"/>
+<desc>The circuit runs from the positive terminal of battery B1 (6 volts) through 2 parallel branches (lamp L1 (6 volts)) and (lamp L2 (6 volts)) to the negative terminal.</desc>
+<rect x="-73" y="-22.5" width="303" height="125" fill="white"/>
 <g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<polyline points="0,20 0,0 80,0 80,20"/>
-<polyline points="80,60 80,80 0,80 0,60"/>
-<polyline points="0,20 0,0 180,0 180,20"/>
-<polyline points="180,60 180,80 0,80 0,60"/>
+<polyline points="0,20 0,0 100,0 100,20"/>
+<polyline points="100,60 100,80 0,80 0,60"/>
+<polyline points="0,20 0,0 200,0 200,20"/>
+<polyline points="200,60 200,80 0,80 0,60"/>
 </g>
-<circle cx="80" cy="0" r="2.5" fill="currentColor"/>
-<circle cx="80" cy="80" r="2.5" fill="currentColor"/>
+<circle cx="100" cy="0" r="2.5" fill="currentColor"/>
+<circle cx="100" cy="80" r="2.5" fill="currentColor"/>
 <g class="part" data-node="B1" data-type="battery" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="0" y1="20" x2="0" y2="37"/>
 <line x1="0" y1="43" x2="0" y2="60"/>
 <line x1="9" y1="37" x2="-9" y2="37"/>
 <line x1="5" y1="43" x2="-5" y2="43" stroke-width="3"/>
 <path class="polarity" d="M-9 25h4M-7 23v4M-9 55h4" stroke-width="1"/>
-<text x="14" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">6 V</text>
+<text class="part-label" x="-33.5" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">B1 6 V</text>
 </g>
 <g class="part" data-node="L1" data-type="lamp" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="80" y1="20" x2="80" y2="30"/>
-<line x1="80" y1="50" x2="80" y2="60"/>
-<circle cx="80" cy="40" r="10"/>
-<line x1="87.07" y1="32.93" x2="72.93" y2="47.07"/>
-<line x1="72.93" y1="32.93" x2="87.07" y2="47.07"/>
-<text x="94" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">L1 6 V</text>
+<line x1="100" y1="20" x2="100" y2="30"/>
+<line x1="100" y1="50" x2="100" y2="60"/>
+<circle cx="100" cy="40" r="10"/>
+<line x1="107.07" y1="32.93" x2="92.93" y2="47.07"/>
+<line x1="92.93" y1="32.93" x2="107.07" y2="47.07"/>
+<text class="part-label" x="66.5" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">L1 6 V</text>
 </g>
 <g class="part" data-node="L2" data-type="lamp" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="180" y1="20" x2="180" y2="30"/>
-<line x1="180" y1="50" x2="180" y2="60"/>
-<circle cx="180" cy="40" r="10"/>
-<line x1="187.07" y1="32.93" x2="172.93" y2="47.07"/>
-<line x1="172.93" y1="32.93" x2="187.07" y2="47.07"/>
-<text x="194" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">L2 6 V</text>
+<line x1="200" y1="20" x2="200" y2="30"/>
+<line x1="200" y1="50" x2="200" y2="60"/>
+<circle cx="200" cy="40" r="10"/>
+<line x1="207.07" y1="32.93" x2="192.93" y2="47.07"/>
+<line x1="192.93" y1="32.93" x2="207.07" y2="47.07"/>
+<text class="part-label" x="166.5" y="40" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">L2 6 V</text>
 </g>
 </svg>

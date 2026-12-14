@@ -9,7 +9,10 @@ use std::{
 pub use plzdiagram_core::{ExportFormat, Exporter};
 use plzdiagram_core::{Issue, ResolvedLayout};
 use plzdiagram_domains::electrical;
-pub use plzdiagram_domains::{electrical::svg::DrawingOptions, svg::Canvas};
+pub use plzdiagram_domains::{
+    electrical::svg::{DrawingOptions, Theme},
+    svg::Canvas,
+};
 use resvg::{tiny_skia, usvg};
 use same_file::Handle;
 

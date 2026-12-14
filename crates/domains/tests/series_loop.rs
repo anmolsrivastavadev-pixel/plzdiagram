@@ -204,6 +204,13 @@ fn unequal_row_counts_keep_one_grid_pitch_per_side() {
     // Four parts share the bottom side opposite a row of five.
     let x = ["K", "L", "M", "N"].map(|id| scene.nodes[id].ports["a"][0]);
     assert!(x[0] > x[1]);
+    let right_rail = scene.nodes["G"].ports["a"][0];
+    let center = |id: &str| {
+        let part = &scene.nodes[id];
+        (part.min[0] + part.max[0]) / 2.
+    };
+    assert_eq!(center("K") + center("N"), right_rail);
+    assert_eq!(center("D") * 2., right_rail);
     assert_eq!(x[0] - x[1], x[1] - x[2]);
     assert_eq!(x[1] - x[2], x[2] - x[3]);
     for node in scene.nodes.values() {
