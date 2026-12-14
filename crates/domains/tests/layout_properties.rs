@@ -1,7 +1,7 @@
 //! Generate valid series-parallel trees directly, with a seed per failing case.
 //! The generator's net IDs distinguish shared rails from accidental contact.
 use plzdiagram_core::{DiagramSpec, Edge, Geometry, Node};
-use plzdiagram_domains::electrical::layout::layout;
+use plzdiagram_domains::{electrical::layout::layout, render_svg, validate};
 use std::collections::BTreeMap;
 
 struct Rng(u64);
@@ -93,6 +93,11 @@ fn generate(seed: u64) -> (DiagramSpec, Vec<usize>) {
 fn generated_layouts_keep_parts_and_unrelated_wires_apart() {
     for seed in 1..=256 {
         let (spec, owners) = generate(seed);
+        let issues = validate(&spec);
+        assert!(
+            issues.is_empty(),
+            "invalid generator seed {seed}: {issues:?}"
+        );
         let resolved = layout(&spec).unwrap_or_else(|err| panic!("seed {seed}: {err:?}"));
         resolved
             .check_geometry()
@@ -133,5 +138,30 @@ fn generated_layouts_keep_parts_and_unrelated_wires_apart() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn generated_wires_missing_a_pin_report_the_endpoint_and_offer_a_repair() {
+    for seed in 1..=256 {
+        let (mut spec, _) = generate(seed);
+        let index = seed as usize % spec.edges.len();
+        let field = if seed % 2 == 0 { "from" } else { "to" };
+        let edge = &mut spec.edges[index];
+        let endpoint = if field == "from" {
+            &mut edge.from
+        } else {
+            &mut edge.to
+        };
+        let original = endpoint.clone();
+        endpoint.truncate(original.find('.').unwrap());
+
+        let issues = render_svg(&spec).unwrap_err();
+        let issue = issues
+            .iter()
+            .find(|i| i.code == "missing_port")
+            .unwrap_or_else(|| panic!("seed {seed}: {issues:?}"));
+        assert_eq!(issue.path, format!("/edges/{index}/{field}"), "seed {seed}");
+        assert!(issue.hint.contains(&original), "seed {seed}: {issue:?}");
     }
 }
