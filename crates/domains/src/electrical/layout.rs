@@ -2,6 +2,11 @@
 //! upright on the left. A plain series loop goes clockwise around a rectangle. With
 //! parallel branches it becomes a ladder: rungs between an upper and a lower rail.
 
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::unreachable)
+)]
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use plzdiagram_core::{DiagramSpec, Geometry, Issue, Placement, ResolvedLayout, Scene, Version};
@@ -84,12 +89,17 @@ impl Tree {
         }
     }
 
-    fn has_parallel(&self) -> bool {
-        match self {
-            Tree::Part(..) => false,
-            Tree::Series(items) => items.iter().any(Tree::has_parallel),
-            Tree::Parallel(_) => true,
-        }
+    /// Reduction flattens consecutive series groups. Split around the outermost
+    /// parallel blocks once so a plain loop never enters the ladder placer.
+    fn ladder_sections(&self) -> Option<(&[Tree], &[Tree], &[Tree])> {
+        let items = match self {
+            Tree::Series(items) => items.as_slice(),
+            tree => std::slice::from_ref(tree),
+        };
+        let parallel = |t: &Tree| matches!(t, Tree::Parallel(_));
+        let first = items.iter().position(parallel)?;
+        let last = items.iter().rposition(parallel)?;
+        Some((&items[..first], &items[first..=last], &items[last + 1..]))
     }
 
     /// Height when drawn upright.
@@ -177,7 +187,12 @@ pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
     }
     let circuit = connect(spec)?;
     let tree = reduce(spec, &circuit)?;
-    Ok(grounds::place_with_references(spec, circuit, &tree))
+    let scene = grounds::place_with_references(spec, circuit, &tree).map_err(|err| vec![err])?;
+    Ok(ResolvedLayout {
+        version: Version::Draft1,
+        spec: spec.clone(),
+        geometry: Geometry::Plane(scene),
+    })
 }
 
 fn unsupported(path: String, message: String, fix: &str) -> Issue {
@@ -224,14 +239,6 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
         }
         ports.push(part.map(|part| part.ports.as_slice()).unwrap_or_default());
     }
-    if batteries.is_empty() {
-        let message = "The circuit has no battery to start the loop from.".into();
-        issues.push(unsupported(
-            "/nodes".into(),
-            message,
-            "Add a 'battery' node to the loop.",
-        ));
-    }
 
     let mut wired = BTreeSet::new();
     let mut box_ends = BTreeMap::<usize, usize>::new();
@@ -268,7 +275,14 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
             let path = format!("/edges/{e}/{field}");
             // Validation has already checked the node and any named port.
             let (id, port) = endpoint.split_once('.').unwrap_or((endpoint, ""));
-            let node = nodes[id];
+            let Some(&node) = nodes.get(id) else {
+                issues.push(unsupported(
+                    path,
+                    format!("Cannot wire missing part '{id}'."),
+                    "Use an existing part ID or add the missing part.",
+                ));
+                continue;
+            };
             // A custom box has no catalog pins. Map its two whole-node
             // connections to opposite ends without inventing public ports.
             if spec.nodes[node].kind == "custom" {
@@ -315,6 +329,17 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
             }
         }
     }
+    let Some(&first_battery) = batteries.first() else {
+        issues.insert(
+            0,
+            unsupported(
+                "/nodes".into(),
+                "The circuit has no battery to start the loop from.".into(),
+                "Add a 'battery' node to the loop.",
+            ),
+        );
+        return Err(issues);
+    };
     if !issues.is_empty() {
         return Err(issues);
     }
@@ -344,7 +369,7 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
                 .copied()
                 .find(|&i| nets[2 * i + 1] == nets[2 * g])
         })
-        .unwrap_or(batteries[0]);
+        .unwrap_or(first_battery);
     Ok(Circuit {
         ports,
         wires,
@@ -435,9 +460,8 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
         names.join(", ")
     );
     let fix = format!(
-        "Rewire them so every path runs from '{id}.{}' to '{id}.{}' through parts in series \
-         or in parallel.",
-        circuit.ports[battery][0], circuit.ports[battery][1]
+        "Rewire them so every path runs from '{id}.positive' to '{id}.negative' through parts in series \
+         or in parallel."
     );
     let path = format!("/nodes/{}", stuck.first().map_or(battery, |pin| pin.0));
     Err(vec![unsupported(path, message, &fix)])
@@ -497,27 +521,23 @@ fn spread(k: usize, count: usize, length: f64) -> f64 {
     start + k as f64 * pitch
 }
 
-fn place(spec: &DiagramSpec, circuit: &Circuit, tree: &Tree) -> ResolvedLayout {
+fn place(spec: &DiagramSpec, circuit: &Circuit, tree: &Tree) -> Result<Scene<Point>, Issue> {
     let mut sheet = Sheet {
         spec,
         circuit,
         nodes: BTreeMap::new(),
     };
-    let routes = if tree.has_parallel() {
-        sheet.ladder(tree)
+    let routes = if let Some((outgoing, rungs, returning)) = tree.ladder_sections() {
+        sheet.ladder(outgoing, rungs, returning)?
     } else {
         let mut parts = Vec::new();
         tree.parts(&mut parts);
-        sheet.series_loop(&parts)
+        sheet.series_loop(&parts)?
     };
-    ResolvedLayout {
-        version: Version::Draft1,
-        spec: spec.clone(),
-        geometry: Geometry::Plane(Scene {
-            nodes: sheet.nodes,
-            routes,
-        }),
-    }
+    Ok(Scene {
+        nodes: sheet.nodes,
+        routes,
+    })
 }
 
 struct Sheet<'a> {
@@ -527,23 +547,40 @@ struct Sheet<'a> {
 }
 
 impl Sheet<'_> {
+    fn missing_pin(&self, (node, port): Pin) -> Issue {
+        let id = &self.spec.nodes[node].id;
+        let pin = self.circuit.ports[node]
+            .get(port)
+            .map_or_else(|| id.clone(), |name| format!("{id}.{name}"));
+        unsupported(
+            format!("/nodes/{node}"),
+            format!("Could not route a wire to '{pin}' because its position is missing."),
+            &format!("Connect '{pin}' to a complete path between the battery terminals."),
+        )
+    }
+
     /// Place a part centred at `center`, running along `d` from its entry pin.
     /// Returns the entry and exit pin positions.
     fn put(&mut self, (node, entry): Pin, d: Point, center: Point) -> [Point; 2] {
         let along = |t: f64| [center[0] + d[0] * t, center[1] + d[1] * t];
         let [half_x, half_y] = [d[0], d[1]].map(|t| if t == 0.0 { HALF_SHORT } else { HALF_LONG });
+        // Only two-pin loads, batteries and anonymous custom boxes reach
+        // this step. Single-pin ground taps are placed separately.
         let names = self.circuit.ports[node];
         let [arrive, leave] = [along(-HALF_LONG), along(HALF_LONG)];
         let placement = Placement {
             min: [center[0] - half_x, center[1] - half_y],
             max: [center[0] + half_x, center[1] + half_y],
-            ports: if names.is_empty() {
-                BTreeMap::new()
-            } else {
-                BTreeMap::from([
-                    (names[entry].clone(), arrive),
-                    (names[1 - entry].clone(), leave),
-                ])
+            ports: match names {
+                [first, second] => {
+                    let (a, b) = if entry == 0 {
+                        (first, second)
+                    } else {
+                        (second, first)
+                    };
+                    BTreeMap::from([(a.clone(), arrive), (b.clone(), leave)])
+                }
+                _ => BTreeMap::new(),
             },
         };
         self.nodes
@@ -552,7 +589,7 @@ impl Sheet<'_> {
     }
 
     /// A plain series loop: parts clockwise over the top, right and bottom sides.
-    fn series_loop(&mut self, parts: &[Pin]) -> Vec<Vec<Point>> {
+    fn series_loop(&mut self, parts: &[Pin]) -> Result<Vec<Vec<Point>>, Issue> {
         let battery = self.circuit.battery;
         let count = parts.len();
         let right = if count >= 2 { (count / 3).max(1) } else { 0 };
@@ -601,21 +638,35 @@ impl Sheet<'_> {
         // Each net joins the pin the loop leaves to the pin it reaches next.
         let mut by_net = BTreeMap::new();
         let mut from = (battery, 0);
+        let placed = |pin| pins.get(&pin).copied().ok_or_else(|| self.missing_pin(pin));
         for &to in parts.iter().chain(&[(battery, 1)]) {
-            let ((start, start_side), (end, end_side)) = (pins[&from], pins[&to]);
+            let (start, start_side) = placed(from)?;
+            let (end, end_side) = placed(to)?;
             let mut route = vec![start];
-            route.extend_from_slice(&corners[start_side..end_side]);
+            let bends = corners.get(start_side..end_side).ok_or_else(|| {
+                unsupported(
+                    format!("/nodes/{}", to.0),
+                    format!(
+                        "The wire to '{}' would run backwards around the loop.",
+                        self.spec.nodes[to.0].id
+                    ),
+                    "Connect the parts in order around the loop.",
+                )
+            })?;
+            route.extend_from_slice(bends);
             route.push(end);
             by_net.insert(self.circuit.net(from), (from, route));
             from = (to.0, 1 - to.1);
         }
         let route = |&[a, _]: &[Pin; 2]| {
-            let (first, route) = &by_net[&self.circuit.net(a)];
+            let (first, route) = by_net
+                .get(&self.circuit.net(a))
+                .ok_or_else(|| self.missing_pin(a))?;
             let mut route = route.clone();
             if *first != a {
                 route.reverse();
             }
-            route
+            Ok(route)
         };
         self.circuit.wires.iter().map(route).collect()
     }
@@ -628,11 +679,15 @@ impl Sheet<'_> {
         parts: impl Iterator<Item = &'a Tree>,
         direction: Point,
         y: f64,
-    ) -> f64 {
+    ) -> Result<f64, Issue> {
         let mut x = column_width(self.spec, self.circuit.battery);
         for part in parts {
             let &Tree::Part(node, entry) = part else {
-                unreachable!("series blocks are flattened")
+                return Err(unsupported(
+                    "/edges".into(),
+                    "A branch on the battery rail cannot be placed as a single part.".into(),
+                    "Connect the ends of each parallel group to a common pair of junctions.",
+                ));
             };
             let extra = ((column_width(self.spec, node) - SLOT) / (2.0 * GRID)).ceil() * GRID;
             x += extra;
@@ -641,29 +696,23 @@ impl Sheet<'_> {
             pins.insert((node, entry), (ends[0], ends[0]));
             pins.insert((node, 1 - entry), (ends[1], ends[1]));
         }
-        x
+        Ok(x)
     }
 
     /// Keep the first through last parallel blocks upright, including any parts
     /// between them. The outer series parts occupy the outgoing and return rails.
-    fn ladder(&mut self, tree: &Tree) -> Vec<Vec<Point>> {
-        let items = match tree {
-            Tree::Series(items) => items.as_slice(),
-            tree => std::slice::from_ref(tree),
-        };
-        let parallel = |t: &Tree| matches!(t, Tree::Parallel(_));
-        let first = items
-            .iter()
-            .position(parallel)
-            .expect("ladder has a parallel block");
-        let last = items.iter().rposition(parallel).unwrap();
-        let rungs = &items[first..=last];
+    fn ladder(
+        &mut self,
+        outgoing: &[Tree],
+        rungs: &[Tree],
+        returning: &[Tree],
+    ) -> Result<Vec<Vec<Point>>, Issue> {
         let height = rungs.iter().map(Tree::height).sum();
 
         // Each pin's position and the point where it meets its net's rail.
         let mut pins = BTreeMap::new();
-        let top = self.rail(&mut pins, items[..first].iter(), TRAVEL[1], 0.0);
-        let bottom = self.rail(&mut pins, items[last + 1..].iter().rev(), TRAVEL[3], height);
+        let top = self.rail(&mut pins, outgoing.iter(), TRAVEL[1], 0.0)?;
+        let bottom = self.rail(&mut pins, returning.iter().rev(), TRAVEL[3], height)?;
         let x = top.max(bottom);
         let mut y = 0.0;
         for block in rungs {
@@ -677,8 +726,10 @@ impl Sheet<'_> {
         pins.insert((battery, 0), (high, [0.0, 0.0]));
 
         // Pin, along its stub to the rail, along the rail, and up the other stub.
+        let placed = |pin| pins.get(&pin).copied().ok_or_else(|| self.missing_pin(pin));
         let route = |&[a, b]: &[Pin; 2]| {
-            let ((pa, fa), (pb, fb)) = (pins[&a], pins[&b]);
+            let (pa, fa) = placed(a)?;
+            let (pb, fb) = placed(b)?;
             let mut route: Vec<Point> = Vec::new();
             for point in [pa, fa, fb, pb] {
                 if route.last() == Some(&point) {
@@ -691,7 +742,7 @@ impl Sheet<'_> {
                 }
                 route.push(point);
             }
-            route
+            Ok(route)
         };
         self.circuit.wires.iter().map(route).collect()
     }
@@ -822,4 +873,29 @@ pub(super) fn description(spec: &DiagramSpec) -> String {
         "Electrical diagram containing {}.",
         spec.nodes.iter().map(part).collect::<Vec<_>>().join(", ")
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn incomplete_reduction_reports_the_unplaced_pin_instead_of_panicking() {
+        // Simulate a reduction bug that drops one rung before routing.
+        // The original wires still reference the missing LED.
+        let spec: DiagramSpec = serde_json::from_str(include_str!(
+            "../../../../examples/electrical/parallel.json"
+        ))
+        .unwrap();
+        let circuit = connect(&spec).unwrap();
+        let incomplete = Tree::Series(vec![
+            Tree::Part(1, 0),
+            Tree::Parallel(vec![Tree::Part(2, 0)]),
+        ]);
+        let issue = place(&spec, &circuit, &incomplete).unwrap_err();
+        assert_eq!(issue.code, "unsupported_topology");
+        assert_eq!(issue.path, "/nodes/3");
+        assert!(issue.message.contains("D2.anode"));
+        assert!(issue.hint.contains("D2.anode"));
+    }
 }
