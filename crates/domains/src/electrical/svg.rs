@@ -5,8 +5,11 @@ use std::fmt::Write;
 
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
-use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP, label_width};
+use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP};
+pub use crate::svg::Theme;
 use crate::svg::{Canvas, num};
+
+mod labels;
 
 type Point = [f64; 2];
 
@@ -190,9 +193,17 @@ pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<Str
     draw_with_options(layout, canvas, margin, DrawingOptions::default())
 }
 
-/// Optional text beneath the diagram. Leave both unset for a bare circuit.
+/// Presentation settings for an electrical drawing.
+///
+/// ```
+/// use plzdiagram_domains::electrical::svg::{DrawingOptions, Theme};
+/// let worksheet = DrawingOptions { theme: Some(Theme::PRINT), ..Default::default() };
+/// ```
 #[derive(Default, Clone, Copy, Debug, PartialEq)]
 pub struct DrawingOptions<'a> {
+    /// Pick a preset, overriding the canvas background. None keeps the
+    /// canvas colour, including transparent backgrounds. The default is light.
+    pub theme: Option<Theme>,
     /// Display the title from the input spec, if present.
     pub show_title: bool,
     /// A separate single-line explanation beneath the title.
@@ -245,8 +256,11 @@ pub fn draw_with_options(
     }
     let mut style = Style::default();
     let mut page = *canvas;
-    if options.high_contrast {
-        page.background = Some(if canvas.ink() == "white" {
+    if let Some(theme) = options.theme {
+        page.background = Some(theme.paper);
+    }
+    if options.high_contrast || options.theme.is_some_and(|theme| theme.heavy) {
+        page.background = Some(if page.ink() == "white" {
             [0; 3]
         } else {
             [255; 3]
@@ -281,6 +295,7 @@ pub fn draw_with_options(
         .unwrap();
     }
 
+    let mut labels = labels::Labels::new(scene);
     for (id, placement) in &scene.nodes {
         let node = layout.spec.nodes.iter().find(|node| &node.id == id);
         if node.is_none() {
@@ -305,7 +320,7 @@ pub fn draw_with_options(
         }
         bounds.add(placement.min);
         bounds.add(placement.max);
-        body.push_str(&label(placement, &text, &mut bounds, style));
+        body.push_str(&labels.draw(placement, &text, style.label, &mut bounds));
         body.push_str("</g>\n");
     }
 
@@ -355,44 +370,6 @@ pub fn draw_with_options(
     canvas.frame(bounds.0.unwrap_or_default(), &metadata, body, margin)
 }
 
-/// Text above horizontal parts and right of upright ones. Its estimated size grows the view.
-fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, style: Style) -> String {
-    let font = style.label;
-    let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
-    // Estimate the text box independently of the requested margin.
-    // Reserve an em for broad glyphs, including non-ASCII symbols.
-    let wide = text
-        .chars()
-        .filter(|c| !c.is_ascii() || "MWmw@%".contains(*c))
-        .count();
-    let width = (2.0 * label_width(text) + wide as f64 * LABEL_FONT) / 3.0 * (font / LABEL_FONT);
-    let half_height = font / 2.0;
-    let (anchor, [x, y], left) = if x1 - x0 >= y1 - y0 {
-        let at = [(x0 + x1) / 2.0, y0 - GAP - font / 2.0];
-        ("middle", at, at[0] - width / 2.0)
-    } else {
-        ("start", [x1 + GAP, (y0 + y1) / 2.0], x1 + GAP)
-    };
-    bounds.add([left, y - half_height]);
-    bounds.add([left + width, y + half_height]);
-    // Long labels already use the available pitch. Constrain unusually
-    // wide words when using larger text so adjacent rungs stay clear.
-    let length = if font > LABEL_FONT && width > label_width(text) {
-        format!(
-            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
-            num(label_width(text))
-        )
-    } else {
-        String::new()
-    };
-    let [x, y] = [x, y].map(num);
-    format!(
-        "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\" \
-         font-family=\"sans-serif\" font-size=\"{font}\"{length} fill=\"currentColor\" stroke=\"none\">{}</text>\n",
-        escape(text)
-    )
-}
-
 /// Ground symbols hang from a single pin, with the wire entering from above.
 fn ground([x, y]: Point, variant: Option<&str>, bounds: &mut Bounds) -> Vec<String> {
     let mut line = |x1: f64, y1: f64, x2: f64, y2: f64| {
@@ -412,7 +389,7 @@ fn ground([x, y]: Point, variant: Option<&str>, bounds: &mut Bounds) -> Vec<Stri
 }
 
 /// Signs stay upright and follow the named pins, including reversed parts.
-/// The sign pair sits alongside the leads, on the side opposite the label.
+/// The sign pair sits beside the leads inside the part bounds.
 fn polarity(
     kind: &str,
     part: &Placement<Point>,
