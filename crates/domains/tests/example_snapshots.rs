@@ -29,6 +29,10 @@ fn collect(root: &Path, dir: &Path, rows: &mut Vec<String>) {
             .to_str()
             .unwrap()
             .replace('\\', "/");
+        // Expected validator output next to a broken circuit, not a spec.
+        if name.ends_with(".issues.json") {
+            continue;
+        }
         let input = fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
         let result = if name.ends_with(".layout.json") {
             let scene: ResolvedLayout = serde_json::from_str(&input).unwrap();
@@ -36,11 +40,14 @@ fn collect(root: &Path, dir: &Path, rows: &mut Vec<String>) {
         } else {
             let spec: DiagramSpec = serde_json::from_str(&input).unwrap();
             match render_svg(&spec) {
+                Ok(_) if name.starts_with("broken/") => panic!("{name} rendered"),
                 Ok(bytes) => bytes,
                 Err(issues) if name == "hello.json" => {
                     assert_eq!(issues[0].code, "unsupported_domain");
                     serde_json::to_vec(&issues).unwrap()
                 }
+                // Broken circuits must fail; fingerprint what render reports.
+                Err(issues) if name.starts_with("broken/") => serde_json::to_vec(&issues).unwrap(),
                 Err(issues) => panic!("{name}: {issues:?}"),
             }
         };
