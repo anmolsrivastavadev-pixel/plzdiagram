@@ -1,3 +1,8 @@
+broken/led_resistor.json 712e3431bf14c93e 340cd6d450b66499
+broken/meters.json 11cffba0c8b204d6 f54cee121a03d8c7
+broken/parallel_bulbs.json 759f8a9496b60e69 1b236679a00e4c10
+broken/series_bulbs.json 32964b2d04dbcc77 90bffca1ee42ced0
+broken/switch_capacitor.json 1d07bc5dd4c9860e e82650783765db46
 demo/led_resistor.json 2247d1bb6efc3f21 c3c4e3f4d89429e0
 demo/meters.json 0be1f28598c6a08d 972885fe419d2f45
 demo/parallel_bulbs.json d8238124ba2ece01 5302a766cfbeea4b
