@@ -1,0 +1,8 @@
+[
+  {
+    "code": "not_in_series",
+    "path": "/nodes/1",
+    "message": "Ammeter 'A1' is not in series in a single branch.",
+    "hint": "Insert the meter into a wire with one unbranched end. Avoid bridging another part."
+  }
+]

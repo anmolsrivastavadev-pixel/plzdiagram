@@ -1,0 +1,14 @@
+[
+  {
+    "code": "unknown_node",
+    "path": "/edges/1/to",
+    "message": "Endpoint 'L2.a' refers to unknown node 'L2'.",
+    "hint": "Use an existing node ID (B1, L1) or add the missing node to /nodes."
+  },
+  {
+    "code": "unknown_node",
+    "path": "/edges/2/from",
+    "message": "Endpoint 'L2.b' refers to unknown node 'L2'.",
+    "hint": "Use an existing node ID (B1, L1) or add the missing node to /nodes."
+  }
+]

@@ -1,0 +1,8 @@
+[
+  {
+    "code": "duplicate_id",
+    "path": "/nodes/2/id",
+    "message": "Node ID 'L1' is already used at /nodes/1/id.",
+    "hint": "Give this node a unique ID and update its edge references."
+  }
+]
