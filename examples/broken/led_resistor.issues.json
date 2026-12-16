@@ -1,0 +1,8 @@
+[
+  {
+    "code": "unknown_port",
+    "path": "/edges/1/to",
+    "message": "No port 'positive' is defined for 'led' node 'D1'.",
+    "hint": "Use one of these endpoints: D1.anode, D1.cathode."
+  }
+]

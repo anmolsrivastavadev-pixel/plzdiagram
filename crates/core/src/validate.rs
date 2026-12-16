@@ -84,11 +84,13 @@ fn port_hint(node: &crate::Node, port: &str, catalog: Option<&[Component]>) -> O
             .is_empty()
             .then(|| format!("Remove the trailing dot to refer to node '{id}'."));
     };
+    // An unknown type is reported by the domain once, at its `type` field.
+    // Its ports are unknowable until the type is fixed, so stay quiet here.
     let ports = catalog
         .iter()
-        .find(|component| component.kind == node.kind)
-        .map(|component| component.ports.as_slice())
-        .unwrap_or_default();
+        .find(|component| component.kind == node.kind)?
+        .ports
+        .as_slice();
     if ports.iter().any(|name| name == port) {
         return None;
     }

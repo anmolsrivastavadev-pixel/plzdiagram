@@ -88,6 +88,10 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 Explore the [circuit gallery](docs/gallery.md) for five classroom examples with
 expandable JSON. Rebuild it with `python3 scripts/demo_gallery.py`.
 
+The [broken circuits](examples/broken/README.md) are the same five with a
+typical agent mistake in each. The validator reports every one with a path and
+a repair hint, and the tests check that the repair renders.
+
 See the [export guide](crates/export/README.md) for Rust usage, options,
 limits and generated examples.
 

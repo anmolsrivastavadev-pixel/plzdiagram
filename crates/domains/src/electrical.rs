@@ -55,17 +55,58 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
             check_props(index, node, part, issues);
         } else {
             let kinds = PARTS.iter().map(|p| p.kind).collect::<Vec<_>>().join(", ");
+            let hint = match closest_kind(&node.kind) {
+                Some(kind) => format!("Did you mean '{kind}'? Otherwise choose one of {kinds}."),
+                None => format!("Choose one of {kinds}."),
+            };
             issues.push(issue(
                 "unknown_component",
                 format!("/nodes/{index}/type"),
                 format!("Unknown component '{}'.", node.kind),
-                format!("Choose one of {kinds}."),
+                hint,
             ));
         }
     }
     if issues.is_empty() {
         topology::check(spec, issues);
     }
+}
+
+/// The catalog type within two edits of `kind`, ignoring case, if exactly one is closest.
+fn closest_kind(kind: &str) -> Option<&'static str> {
+    let kind = kind.to_ascii_lowercase();
+    let mut best: Option<(usize, &'static str)> = None;
+    let mut tied = false;
+    for part in PARTS {
+        let distance = edit_distance(&kind, part.kind);
+        match best {
+            Some((d, _)) if distance > d => {}
+            Some((d, _)) if distance == d => tied = true,
+            _ => {
+                best = Some((distance, part.kind));
+                tied = false;
+            }
+        }
+    }
+    best.filter(|&(d, _)| d <= 2 && !tied).map(|(_, kind)| kind)
+}
+
+/// Levenshtein distance over characters.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, &cb) in b.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = (above + 1)
+                .min(row[j] + 1)
+                .min(diagonal + usize::from(ca != cb));
+            diagonal = above;
+        }
+    }
+    row[b.len()]
 }
 
 fn check_props(index: usize, node: &Node, part: &Part, issues: &mut Vec<Issue>) {
@@ -156,4 +197,18 @@ const LABEL_GAP: f64 = 4.0;
 
 fn label_width(text: &str) -> f64 {
     text.chars().count() as f64 * LABEL_FONT
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn misspelled_types_suggest_the_closest_part() {
+        assert_eq!(closest_kind("resister"), Some("resistor"));
+        assert_eq!(closest_kind("Battery"), Some("battery"));
+        assert_eq!(closest_kind("bulb"), None);
+        assert_eq!(edit_distance("", "led"), 3);
+        assert_eq!(edit_distance("lamp", "lamp"), 0);
+    }
 }

@@ -1,0 +1,8 @@
+[
+  {
+    "code": "unknown_component",
+    "path": "/nodes/3/type",
+    "message": "Unknown component 'capaciter'.",
+    "hint": "Did you mean 'capacitor'? Otherwise choose one of battery, resistor, capacitor, inductor, switch, lamp, led, diode, ground, ammeter, voltmeter, custom."
+  }
+]
