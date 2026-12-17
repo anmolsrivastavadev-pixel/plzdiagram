@@ -11,10 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      - name: Fetch SHA-256 history
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags origin "$GITHUB_SHA" '+refs/heads/*:refs/remotes/origin/*'
+          git remote set-head origin -a
+          git update-ref HEAD "$GITHUB_SHA"
       - name: Scan changes for credentials
         shell: bash
         working-directory: ${{ runner.temp }}
@@ -27,7 +30,7 @@ jobs:
           echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scan.tar.gz' | sha256sum -c -
           tar -xzf scan.tar.gz gitleaks
           range="$HEAD_SHA"
-          if [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          if [[ "$BASE" =~ ^[0-9a-f]{64}$ ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$BASE^{commit}" 2>/dev/null; then
             range="$BASE..$HEAD_SHA"
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
             # Scan the new branch back to its fork point from the default branch.
