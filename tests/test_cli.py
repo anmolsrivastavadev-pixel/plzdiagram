@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -110,6 +111,48 @@ def test_render_protects_workspace_and_aliases(plz, tmp_path):
     plz(LOOP, "-o", db, status=2)
     plz("-", "-o", alias, data=LOOP.read_bytes(), status=2)
     assert plz("show") == before
+
+
+def test_render_protects_redirected_input(tmp_path):
+    source = tmp_path / "input.json"
+    source.write_bytes(LOOP.read_bytes())
+    with source.open("rb") as stream:
+        result = subprocess.run(
+            ["plz", "-", "-o", source], stdin=stream, capture_output=True, check=False
+        )
+    assert result.returncode == 2 and result.stderr
+    assert source.read_bytes() == LOOP.read_bytes()
+
+
+def test_render_preserves_read_only_output(plz, tmp_path):
+    output = tmp_path / "drawing.svg"
+    output.write_bytes(b"original")
+    output.chmod(0o444)
+    try:
+        plz(LOOP, "-o", output, status=2)
+        assert output.read_bytes() == b"original"
+    finally:
+        output.chmod(0o600)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permissions and symbolic links")
+def test_render_output_modes_and_links(plz, tmp_path):
+    output = tmp_path / "drawing.svg"
+    link = tmp_path / "link.svg"
+    link.symlink_to(output)
+    plz(LOOP, "-o", link, status=2)
+    assert link.is_symlink() and not output.exists()
+    mask = os.umask(0o027)
+    try:
+        plz(LOOP, "-o", output)
+    finally:
+        os.umask(mask)
+    assert output.stat().st_mode & 0o777 == 0o640
+    output.chmod(0o604)
+    plz(LOOP, "-o", output)
+    assert output.stat().st_mode & 0o777 == 0o604
+    plz(LOOP, "-o", link, status=2)
+    assert link.is_symlink()
 
 
 def test_large_agent_graph(plz):

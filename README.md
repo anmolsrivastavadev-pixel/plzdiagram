@@ -174,8 +174,10 @@ flowchart TD
 ```
 
 `SPEC` means a JSON file path, a quoted JSON object, or `-` to read UTF-8 JSON
-from stdin. `-o` and `--output` are equivalent. Use `-h` or `--help` with any
-command. Only the electrical series-loop processor can render SVG today.
+from stdin. `-o` and `--output` are equivalent. Choose a new path or a writable
+regular file. The command refuses symbolic links, the input file and the
+workspace database. On Unix it keeps an existing file's permissions and uses
+the usual creation mask for new files. Use `-h` or `--help` with any command.
 
 #### Build a circuit in short steps
 
