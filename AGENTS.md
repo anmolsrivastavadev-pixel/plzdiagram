@@ -115,7 +115,8 @@ and the clippy commands in README.md.
 - `main` requires a pull request and the four CI checks
   `Build and test on ubuntu-24.04`, `windows-2025`, `macos-15` and `macos-15-intel`.
   Each one runs Rust tests, schema drift, ruff, the wheel on Python 3.11 to 3.15,
-  a desktop build and clippy.
+  a desktop build and clippy. A new push cancels older CI runs for that PR or
+  for main. Check the latest commit before retrying a cancelled job.
 - Small PRs: one task or less. Add or update tests with every change.
 - Keep README honest about what is built vs planned.
 - The repo uses **SHA-256** object hashes. Clone fresh. CI checks out with plain

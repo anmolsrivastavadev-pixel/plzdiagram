@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Each PR has its own merge ref. Only the newest build of that ref or main needs the runners.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 defaults:
   run:
     shell: bash
