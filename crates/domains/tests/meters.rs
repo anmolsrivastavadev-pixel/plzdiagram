@@ -67,6 +67,43 @@ fn voltage_probes_need_two_distinct_nets() {
 }
 
 #[test]
+fn ground_does_not_add_a_branch_to_a_shared_return_meter() {
+    let spec = serde_json::from_value(json!({
+        "domain": "electrical",
+        "nodes": [
+            {"id":"B","type":"battery"}, {"id":"A","type":"ammeter"},
+            {"id":"R","type":"resistor"}, {"id":"S","type":"resistor"},
+            {"id":"G","type":"ground"}
+        ],
+        "edges": [
+            {"from":"B.positive","to":"R.a"}, {"from":"B.positive","to":"S.a"},
+            {"from":"R.b","to":"A.positive"}, {"from":"S.b","to":"A.positive"},
+            {"from":"A.negative","to":"B.negative"}, {"from":"G.gnd","to":"B.negative"}
+        ]
+    }))
+    .unwrap();
+    plzdiagram_domains::render_svg(&spec).unwrap();
+}
+
+#[test]
+fn a_custom_box_is_a_step_in_the_voltage_path() {
+    let mut spec = example();
+    spec.nodes[3].kind = "custom".into();
+    spec.nodes[3].props.clear();
+    spec.edges[2].to = "R2".into();
+    spec.edges[3].from = "R2".into();
+    for _ in 0..2 {
+        spec.nodes[4].props.insert("across".into(), json!(["R1"]));
+        expect(&spec, "not_parallel", "/nodes/4/props/across");
+        spec.nodes[4]
+            .props
+            .insert("across".into(), json!(["R1", "R2"]));
+        plzdiagram_domains::render_svg(&spec).unwrap();
+        spec.edges.reverse();
+    }
+}
+
+#[test]
 fn ammeter_cannot_bridge_a_resistor() {
     let mut spec = example();
     spec.edges[0].from = "R1.b".into();

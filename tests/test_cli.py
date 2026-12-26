@@ -39,6 +39,28 @@ def test_switch_and_edit(plz):
     assert b"<svg" in plz("render")
 
 
+def test_meters_can_be_wired_one_lead_at_a_time(plz):
+    plz("new", "meters")
+    plz("add", "B", "battery")
+    plz("add", "R", "resistor")
+    plz("add", "A", "ammeter")
+    plz("add", "V", "voltmeter", "--props", '{"across":["R"]}')
+    plz("connect", "B.positive", "A.positive")
+    for command in ("validate", "render"):
+        issues = json.loads(plz(command, status=1))
+        assert [i["code"] for i in issues] == ["unconnected_meter"] * 2
+    before = plz("show")
+    (issue,) = json.loads(plz("connect", "A.negative", "B.negative", status=1))
+    assert issue["code"] == "not_in_series"
+    assert plz("show") == before
+    plz("connect", "A.negative", "R.a")
+    plz("connect", "R.b", "B.negative")
+    plz("connect", "V.positive", "R.a")
+    plz("connect", "V.negative", "R.b")
+    assert json.loads(plz("validate")) == []
+    assert plz("render").startswith(b"<svg")
+
+
 def test_failed_edits_preserve_selection_and_spec(plz):
     plz("show", status=2)
     plz("new", "loop", "--from", LOOP)

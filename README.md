@@ -192,8 +192,11 @@ plz render -o lamp.svg
 ```
 
 A new diagram defaults to `electrical`. Each edit checks the spec before
-saving. You can leave a circuit unfinished between commands. Rendering
-checks that the wiring forms a supported circuit.
+saving. You can leave a circuit unfinished between commands. In particular,
+`add` and `connect` let you wire a meter one lead at a time. Once both leads
+are connected, the edit must pass the meter wiring checks. `validate` and
+`render` always require both leads. Rendering also checks that the wiring
+forms a supported circuit.
 
 ```sh
 plz new second --from examples/electrical/series-loop.json

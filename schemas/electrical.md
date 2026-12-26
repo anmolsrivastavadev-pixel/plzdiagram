@@ -23,7 +23,8 @@ Use named pins to specify an unambiguous circuit. Reuse a pin to branch.
 | ammeter | positive, negative | mode, range_a, reading_a, internal_resistance_ohm |
 | voltmeter | positive, negative | across (required), mode, range_v, reading_v, input_resistance_ohm |
 
-The existing `custom` placeholder has no pins or properties. Use its ID alone.
+The `custom` placeholder has no named pins or properties. Use its ID alone
+on exactly two wires, one at each end of the component.
 Properties go in `props`. Omit unknown quantities. Use numbers in the named
 unit, e.g. `"capacitance_f": 1e-7` for 100 nF and `"tolerance": 0.05` for 5%.
 Battery voltage is the total voltage. Meter mode is `dc` or `ac`. See the
@@ -39,8 +40,9 @@ in `edges`. Rust checks meter wiring after validating the properties and pins.
 
 ## Meter wiring
 
-Use explicit pins on the measured components and meters. Whole-node
-references never substitute for a specific pin. Wires are undirected.
+Use explicit pins on meters and components with named pins. For a `custom`
+box, attach the probes to the neighboring pins and include the box in
+`across` when the measurement spans it. Wires are undirected.
 Connected wires form one net, including branches at shared pins.
 
 - A voltmeter spans two distinct nets. Follow the named two-pin components
@@ -48,7 +50,7 @@ Connected wires form one net, including branches at shared pins.
   Another voltmeter cannot form a step. An open switch still has two pins
   and can be measured.
 - An ammeter sits in a wire. Both leads need another terminal and at least
-  one end must be unbranched. Voltage probes do not count as branches.
+  one end must be unbranched. Voltage probes and ground taps do not count as branches.
   A direct bridge across a two-pin part fails the series check.
 
 In the example, shorten `across` to `["R1"]` while leaving the leads in place.
