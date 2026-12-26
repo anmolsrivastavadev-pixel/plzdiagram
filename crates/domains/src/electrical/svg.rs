@@ -172,21 +172,18 @@ fn check_xml(text: &str, path: String) -> Result<(), Issue> {
 }
 
 fn escape(text: &str) -> String {
-    let pairs = [
-        ('&', "&amp;"),
-        ('<', "&lt;"),
-        ('>', "&gt;"),
-        ('"', "&quot;"),
-        ('\'', "&apos;"),
-    ];
-    text.chars()
-        .map(|c| {
-            pairs
-                .iter()
-                .find(|p| p.0 == c)
-                .map_or(c.to_string(), |p| p.1.into())
-        })
-        .collect()
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&apos;"),
+            _ => escaped.push(c),
+        }
+    }
+    escaped
 }
 
 fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
@@ -296,15 +293,13 @@ pub fn draw_with_options(
         .map_err(write_error)?;
     }
 
-    for (id, placement) in &scene.nodes {
-        let node = layout.spec.nodes.iter().find(|node| &node.id == id);
-        if node.is_none() {
-            check_xml(id, "/geometry/scene/nodes".into())?;
-        }
-        let kind = node.map_or("", |node| node.kind.as_str());
-        let text = node
-            .map(super::layout::part_label)
-            .unwrap_or_else(|| id.clone());
+    // check_geometry verified that the sorted IDs match the placement keys exactly.
+    let mut nodes: Vec<_> = layout.spec.nodes.iter().collect();
+    nodes.sort_unstable_by_key(|node| &node.id);
+    for (node, placement) in nodes.into_iter().zip(scene.nodes.values()) {
+        let id = &node.id;
+        let kind = node.kind.as_str();
+        let text = super::layout::part_label(node);
         check_xml(&text, format!("/geometry/scene/nodes/{id}"))?;
         let [id, kind_attr] = [id.as_str(), kind].map(escape);
         writeln!(
@@ -465,13 +460,12 @@ fn polarity(
 
 /// Shapes for one part, drawn along the line from its first catalog pin to its second.
 fn symbol(
-    node: Option<&plzdiagram_core::Node>,
+    node: &plzdiagram_core::Node,
     placement: &Placement<Point>,
     bounds: &mut Bounds,
     style: Style,
 ) -> Vec<String> {
     let plain = || vec![rect(placement.min, placement.max)];
-    let Some(node) = node else { return plain() };
     let kind = node.kind.as_str();
     if kind == "ground"
         && let Some(&pin) = placement.ports.get("gnd")

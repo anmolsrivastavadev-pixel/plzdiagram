@@ -82,12 +82,22 @@ fn one_wire_per_edge_and_one_group_per_node_ending_on_pins() {
 fn unknown_types_get_a_plain_box_and_labels_are_escaped() {
     let mut layout = example();
     layout.spec.nodes[1].kind = "unknown".into();
-    layout.spec.nodes[1].label = Some("<C1 & co>".into());
+    layout.spec.nodes[1].label = Some("<C1 & \"Ω's\">".into());
     let svg = svg(&layout);
     let group = &svg[svg.find(r#"data-type="unknown""#).unwrap()..];
     let group = &group[..group.find("</g>").unwrap()];
     assert!(group.contains("<rect "));
-    assert!(group.contains("&lt;C1 &amp; co&gt;"));
+    assert!(group.contains("&lt;C1 &amp; &quot;Ω&apos;s&quot;&gt;"));
+}
+
+#[test]
+fn drawing_keeps_placements_and_labels_when_spec_order_changes() {
+    let mut layout = example();
+    let original = svg(&layout);
+    layout.spec.nodes.reverse();
+    let reversed = svg(&layout);
+    let parts = |s: &str| s.find(r#"<g class="part""#).unwrap();
+    assert_eq!(&original[parts(&original)..], &reversed[parts(&reversed)..]);
 }
 
 #[test]
