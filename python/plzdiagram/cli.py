@@ -1,4 +1,6 @@
 import argparse
+import os
+import stat
 import sys
 from pathlib import Path
 
@@ -50,7 +52,7 @@ def parse_args(argv):
 
 def read_spec(source):
     if source == "-":
-        return sys.stdin.buffer.read(), None
+        return sys.stdin.buffer.read(), sys.stdin.fileno()
     if source.lstrip().startswith(("{", "[")):
         return source.encode(), None
     path = Path(source)
@@ -58,25 +60,33 @@ def read_spec(source):
 
 
 def write_svg(output, source, svg):
-    from tempfile import NamedTemporaryFile
+    from tempfile import TemporaryDirectory
 
-    if output.exists():
+    try:
+        dest = output.lstat()
+    except FileNotFoundError:
+        dest = None
+    if dest is not None:
         from .workspace import DATABASE
 
-        for path in (source, DATABASE):
-            if path is not None and path.exists() and output.samefile(path):
-                raise ValueError(f"choose an SVG path different from {path}")
+        if (
+            not stat.S_ISREG(dest.st_mode)
+            or not dest.st_mode & 0o222
+            or not os.access(output, os.W_OK)
+        ):
+            raise ValueError(f"{output}: choose a writable regular file for SVG output")
+        if source is not None and os.path.samestat(dest, os.stat(source)):
+            raise ValueError(f"{output}: choose an SVG path different from the input")
+        if DATABASE.exists() and output.samefile(DATABASE):
+            raise ValueError(f"choose an SVG path different from {DATABASE}")
 
-    # Replace only after the entire SVG has been written successfully.
-    temp = None
-    try:
-        with NamedTemporaryFile(dir=output.parent, delete=False) as file:
-            temp = Path(file.name)
-            file.write(svg)
+    # A private directory lets the OS apply the normal file creation mask.
+    with TemporaryDirectory(dir=output.parent) as directory:
+        temp = Path(directory) / "drawing.svg"
+        temp.write_bytes(svg)
+        if dest is not None and os.name == "posix":
+            temp.chmod(dest.st_mode & 0o777)
         temp.replace(output)
-    finally:
-        if temp is not None:
-            temp.unlink(missing_ok=True)
 
 
 def process(data, render=False, output=None, source=None):
