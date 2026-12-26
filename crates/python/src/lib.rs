@@ -1,5 +1,5 @@
 use plzdiagram_core::DiagramSpec;
-use plzdiagram_domains::{render_svg, validate};
+use plzdiagram_domains::{render_svg, validate, validate_edit};
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
 
 type Diagnostic = (&'static str, String, String, String);
@@ -25,11 +25,12 @@ fn validate_json(text: &str) -> PyResult<Vec<Diagnostic>> {
 }
 
 /// Keep CLI input and output as bytes across the Python boundary.
-#[pyfunction]
+#[pyfunction(signature = (data, render, *, editing=false))]
 fn process_json<'py>(
     py: Python<'py>,
     data: &[u8],
     render: bool,
+    editing: bool,
 ) -> PyResult<(bool, Bound<'py, PyBytes>)> {
     let spec = parse(data)?;
     let issues = if render {
@@ -37,6 +38,8 @@ fn process_json<'py>(
             Ok(svg) => return Ok((true, PyBytes::new(py, &svg))),
             Err(issues) => issues,
         }
+    } else if editing {
+        validate_edit(&spec)
     } else {
         validate(&spec)
     };

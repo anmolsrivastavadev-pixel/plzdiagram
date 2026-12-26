@@ -52,6 +52,13 @@ pub fn validate(spec: &DiagramSpec) -> Vec<Issue> {
     issues
 }
 
+/// A meter can be saved between adding it and connecting its second lead.
+pub fn validate_edit(spec: &DiagramSpec) -> Vec<Issue> {
+    let mut issues = validate(spec);
+    issues.retain(|issue| issue.code != "unconnected_meter");
+    issues
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

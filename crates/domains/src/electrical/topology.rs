@@ -6,37 +6,52 @@ use plzdiagram_core::{DiagramSpec, Issue, Node};
 use super::{CATALOG, issue};
 
 type Net = usize;
+type Pin<'a> = (&'a str, usize);
 
 struct Circuit<'a> {
-    pins: BTreeMap<&'a str, Net>,
+    pins: BTreeMap<Pin<'a>, Net>,
     terminals: Vec<usize>,
     branches: BTreeMap<&'a str, [Net; 2]>,
 }
 
 impl<'a> Circuit<'a> {
     fn build(spec: &'a DiagramSpec) -> Self {
-        // Only wires merge nets. A component is a step between two nets.
-        let mut wires = BTreeMap::<&str, Vec<&str>>::new();
+        // As in layout, each wire to a pinless custom box uses a separate end.
+        let mut boxes: BTreeMap<_, usize> = spec
+            .nodes
+            .iter()
+            .filter(|n| n.kind == "custom")
+            .map(|n| (n.id.as_str(), 0))
+            .collect();
+        let mut pin = |name: &'a str| {
+            let Some(end) = boxes.get_mut(name) else {
+                return (name, 0);
+            };
+            *end += 1;
+            (name, *end)
+        };
+        let mut wires = BTreeMap::<Pin, Vec<Pin>>::new();
         for edge in &spec.edges {
-            wires.entry(&edge.from).or_default().push(&edge.to);
-            wires.entry(&edge.to).or_default().push(&edge.from);
+            let (a, b) = (pin(&edge.from), pin(&edge.to));
+            wires.entry(a).or_default().push(b);
+            wires.entry(b).or_default().push(a);
         }
         let mut pins = BTreeMap::new();
         let mut terminals = Vec::new();
-        let probes: BTreeSet<_> = spec
+        let taps: BTreeSet<_> = spec
             .nodes
             .iter()
-            .filter(|n| n.kind == "voltmeter")
+            .filter(|n| matches!(n.kind.as_str(), "voltmeter" | "ground"))
             .map(|n| n.id.as_str())
             .collect();
         while let Some((&start, _)) = wires.first_key_value() {
             let mut stack = vec![start];
             let mut count = 0;
             while let Some(pin) = stack.pop() {
-                if let Some(neighbors) = wires.remove(pin) {
+                if let Some(neighbors) = wires.remove(&pin) {
                     pins.insert(pin, terminals.len());
                     stack.extend(neighbors);
-                    if !probes.contains(pin.split('.').next().unwrap()) {
+                    if !taps.contains(pin.0.split('.').next().unwrap()) {
                         count += 1;
                     }
                 }
@@ -48,6 +63,13 @@ impl<'a> Circuit<'a> {
             terminals,
             branches: BTreeMap::new(),
         };
+        for (id, count) in boxes {
+            if count == 2 {
+                circuit
+                    .branches
+                    .insert(id, [circuit.pins[&(id, 1)], circuit.pins[&(id, 2)]]);
+            }
+        }
         for node in &spec.nodes {
             if node.kind != "voltmeter"
                 && let Some(pair) = circuit.pair(node)
@@ -65,7 +87,7 @@ impl<'a> Circuit<'a> {
         };
         let net = |port: &str| {
             self.pins
-                .get(format!("{}.{port}", node.id).as_str())
+                .get(&(format!("{}.{port}", node.id).as_str(), 0))
                 .copied()
         };
         Some([net(a)?, net(b)?])

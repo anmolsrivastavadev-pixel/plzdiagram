@@ -85,16 +85,16 @@ def execute(db, args, seed):
     if args.label is not None:
         item["label"] = args.label
     data = json.dumps(spec, ensure_ascii=False, separators=(",", ":")).encode()
-    if not valid(data):
+    if not valid(data, editing=True):
         return 1
     db.execute("UPDATE diagrams SET spec = ? WHERE name = ?", (data, name))
     return 0
 
 
-def valid(data):
+def valid(data, *, editing=False):
     if data.lstrip().startswith(b"["):
         raise ValueError("expected a JSON object matching spec.schema.json")
-    ok, issues = _native.process_json(data, False)
+    ok, issues = _native.process_json(data, False, editing=editing)
     if not ok:
         sys.stdout.buffer.writelines((issues, b"\n"))
     return ok
