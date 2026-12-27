@@ -1,47 +1,63 @@
 //! Electrical input checks. Layout is still independent of validation.
 pub mod catalog;
+mod physics;
+pub use physics::{
+    NominalOperatingPoint, NominalPartValues, NominalStatus, nominal_operating_point,
+};
 mod topology;
 pub use catalog::CATALOG;
 use plzdiagram_core::{DiagramSpec, Issue, Node};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-use crate::Builtin;
+use crate::input::{closest_kind, issue, valid_id};
+use crate::{Builtin, Engine};
 use catalog::{Argument, PARTS, Part};
 
 pub mod layout;
 pub mod svg;
 
-pub const DOMAIN: Builtin = Builtin {
+pub const DOMAIN: Builtin = ENGINE.builtin();
+
+static ENGINE: Engine = Engine {
     id: "electrical",
-    engine: None,
+    catalog: &CATALOG,
+    checks: validate,
+    layout: layout::layout,
 };
 
 pub const ID_PATTERN: &str = "^[A-Za-z0-9_-]+$";
 pub const ENDPOINT_PATTERN: &str = r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?$";
 
-fn valid_id(id: &str) -> bool {
-    !id.is_empty()
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-}
-
-fn issue(
-    code: &'static str,
-    path: String,
-    message: impl Into<String>,
-    hint: impl Into<String>,
-) -> Issue {
-    Issue {
-        code,
-        path,
-        message: message.into(),
-        hint: hint.into(),
-    }
+pub(super) fn engineering_text(value: f64, unit: &str) -> String {
+    let (scale, prefix) = match value.abs() {
+        0.0 => (1., ""),
+        n if n >= 1e6 => (1e6, "M"),
+        n if n >= 1e3 => (1e3, "k"),
+        n if n >= 1. => (1., ""),
+        n if n >= 1e-3 => (1e-3, "m"),
+        n if n >= 1e-6 => (1e-6, "µ"),
+        n if n >= 1e-9 => (1e-9, "n"),
+        n if n >= 1e-12 => (1e-12, "p"),
+        _ => return format!("{value:e} {unit}"),
+    };
+    let number = format!("{:.6}", value / scale);
+    format!(
+        "{} {prefix}{unit}",
+        number.trim_end_matches('0').trim_end_matches('.')
+    )
 }
 
 pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
+    validate_checks(spec, issues, true);
+}
+
+/// Validation needed before geometry, excluding nominal physics plausibility checks.
+pub(super) fn validate_structure(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
+    validate_checks(spec, issues, false);
+}
+
+fn validate_checks(spec: &DiagramSpec, issues: &mut Vec<Issue>, include_physics: bool) {
     for (index, node) in spec.nodes.iter().enumerate() {
         if !valid_id(&node.id) {
             issues.push(issue(
@@ -55,7 +71,7 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
             check_props(index, node, part, issues);
         } else {
             let kinds = PARTS.iter().map(|p| p.kind).collect::<Vec<_>>().join(", ");
-            let hint = match closest_kind(&node.kind) {
+            let hint = match closest_kind(&node.kind, PARTS.iter().map(|p| p.kind)) {
                 Some(kind) => format!("Did you mean '{kind}'? Otherwise choose one of {kinds}."),
                 None => format!("Choose one of {kinds}."),
             };
@@ -70,43 +86,9 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
     if issues.is_empty() {
         topology::check(spec, issues);
     }
-}
-
-/// The catalog type within two edits of `kind`, ignoring case, if exactly one is closest.
-fn closest_kind(kind: &str) -> Option<&'static str> {
-    let kind = kind.to_ascii_lowercase();
-    let mut best: Option<(usize, &'static str)> = None;
-    let mut tied = false;
-    for part in PARTS {
-        let distance = edit_distance(&kind, part.kind);
-        match best {
-            Some((d, _)) if distance > d => {}
-            Some((d, _)) if distance == d => tied = true,
-            _ => {
-                best = Some((distance, part.kind));
-                tied = false;
-            }
-        }
+    if include_physics && issues.is_empty() {
+        physics::check(spec, issues);
     }
-    best.filter(|&(d, _)| d <= 2 && !tied).map(|(_, kind)| kind)
-}
-
-/// Levenshtein distance over characters.
-fn edit_distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = i + 1;
-        for (j, &cb) in b.iter().enumerate() {
-            let above = row[j + 1];
-            row[j + 1] = (above + 1)
-                .min(row[j] + 1)
-                .min(diagonal + usize::from(ca != cb));
-            diagonal = above;
-        }
-    }
-    row[b.len()]
 }
 
 fn check_props(index: usize, node: &Node, part: &Part, issues: &mut Vec<Issue>) {
@@ -197,18 +179,4 @@ const LABEL_GAP: f64 = 4.0;
 
 fn label_width(text: &str) -> f64 {
     text.chars().count() as f64 * LABEL_FONT
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn misspelled_types_suggest_the_closest_part() {
-        assert_eq!(closest_kind("resister"), Some("resistor"));
-        assert_eq!(closest_kind("Battery"), Some("battery"));
-        assert_eq!(closest_kind("bulb"), None);
-        assert_eq!(edit_distance("", "led"), 3);
-        assert_eq!(edit_distance("lamp", "lamp"), 0);
-    }
 }
