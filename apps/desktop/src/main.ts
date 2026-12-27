@@ -49,6 +49,7 @@ import {
   renameNode,
   replacePartKind,
   rotatePart,
+  saveSnapshot,
   setTransition,
   specDropPath,
   starterFlowchartSpec,
@@ -1161,7 +1162,7 @@ function transitionForm(index?: number): string {
 async function saveTransition(form: HTMLFormElement) {
   const source = editor.value;
   const index = selectedWire;
-  if (latestSpec?.domain !== "flowchart" || form.inert || inspectorSource !== source) return;
+  if (latestSpec?.domain !== "flowchart" || form.inert || inspectorSource !== source) return false;
   const fields = new FormData(form);
   const next = setTransition(
     latestSpec,
@@ -1173,7 +1174,7 @@ async function saveTransition(form: HTMLFormElement) {
   const alert = form.querySelector<HTMLElement>('[role="alert"]')!;
   if (!next) {
     alert.textContent = "Choose two existing, unambiguous node IDs.";
-    return;
+    return false;
   }
   form.inert = true;
   try {
@@ -1185,16 +1186,18 @@ async function saveTransition(form: HTMLFormElement) {
         !previous.some((old) => old.path === item.path && old.code === item.code && old.message === item.message));
       if (issue) {
         alert.textContent = `${issue.message} ${issue.hint}`;
-        return;
+        return false;
       }
     }
-    if (editor.value !== source || !form.isConnected) return;
+    if (editor.value !== source || !form.isConnected) return false;
     selectedNode = undefined;
     selectedWire = index ?? next.edges!.length - 1;
     autoFit = true;
     replaceDocument(next);
+    return true;
   } catch (error) {
     alert.textContent = commandError(error).message;
+    return false;
   } finally {
     form.inert = false;
   }
@@ -1681,15 +1684,41 @@ async function openSpecAt(path: string) {
   }
 }
 
+// Applies what is still being edited in the inspector; false means it could not be applied.
+async function commitInspectorEdit() {
+  const field = document.activeElement;
+  if (field instanceof HTMLElement && inspector.contains(field)) {
+    // Blur fires `change` now, so the browser does not fire it a second time later.
+    field.blur();
+    field.focus();
+  }
+  if (inspector.querySelector(".invalid")) {
+    showToast("Not saved: fix the invalid value in the inspector");
+    return false;
+  }
+  // An edited transition applies on submit, not on `change`. A new, unadded one is left alone.
+  const form = inspector.querySelector<HTMLFormElement>(".transition-form[data-dirty]");
+  if (selectedWire !== undefined && form && !(await saveTransition(form))) {
+    showToast("Not saved: the transition edit was not applied");
+    return false;
+  }
+  return true;
+}
+
 async function saveDocumentFile(saveAs = false) {
   try {
-    const path = await saveSpecFile(editor.value, saveAs ? undefined : documentPath);
-    if (!path) return false;
-    setLinkedFile(path, editor.value);
+    const saved = await saveSnapshot(
+      commitInspectorEdit,
+      () => editor.value,
+      (source) => saveSpecFile(source, saveAs ? undefined : documentPath),
+    );
+    if (!saved) return false;
+    setLinkedFile(saved.path, saved.source);
     saveDocument();
     updateDocumentState();
-    showToast(`Spec saved as ${pathFilename(path)}`);
-    return true;
+    showToast(`Spec saved as ${pathFilename(saved.path)}`);
+    // Newer edits are still unsaved, so the caller must not replace the document.
+    return editor.value === saved.source;
   } catch (error) {
     showToast(commandError(error).message);
     return false;
@@ -1797,6 +1826,9 @@ addPartButton.addEventListener("click", insertPart);
 inspector.addEventListener("submit", (event) => {
   event.preventDefault();
   if (event.target instanceof HTMLFormElement) void saveTransition(event.target);
+});
+inspector.addEventListener("input", (event) => {
+  if (event.target instanceof Element) event.target.closest(".transition-form")?.setAttribute("data-dirty", "");
 });
 inspector.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : undefined;
