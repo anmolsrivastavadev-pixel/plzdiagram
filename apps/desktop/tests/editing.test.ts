@@ -10,6 +10,7 @@ import {
   insertGround,
   insertParallelPart,
   insertSeriesPart,
+  labelHidesValue,
   measurementText,
   nextNodeId,
   ohmLawText,
@@ -754,6 +755,14 @@ test("updateNodeDetails edits label and properties without changing the input", 
   assert.equal(node?.label, "470 Ω");
   assert.deepEqual(node?.props, { resistance_ohm: 470 });
   assert.equal(spec.nodes[1].label, undefined);
+});
+
+test("labelHidesValue flags only a label that replaces a drawn value", () => {
+  const led = { id: "D1", type: "led", label: "Status", props: { color: "red" } };
+  assert.equal(labelHidesValue(led), true);
+  assert.equal(labelHidesValue({ ...led, label: " " }), false);
+  assert.equal(labelHidesValue({ ...led, props: {} }), false);
+  assert.equal(labelHidesValue({ id: "X1", type: "custom", label: "Filter" }), false);
 });
 
 test("property input parsing handles numbers, choices, arrays and deletion", () => {

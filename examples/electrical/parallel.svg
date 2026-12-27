@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-30 -22.5 320.67 205" width="962" height="615">
 <title>Electrical circuit with battery, resistor and LED</title>
-<desc>The circuit runs from the positive terminal of battery B1 (9 V) through 2 parallel branches (resistor R1 470 Ω, then LED D1 Red) and (resistor R2 470 Ω, then LED D2 Green) to the negative terminal.</desc>
+<desc>The circuit runs from the positive terminal of battery B1 (9 V) through 2 parallel branches (resistor R1 470 Ω, then LED D1 red) and (resistor R2 470 Ω, then LED D2 green) to the negative terminal.</desc>
 <rect x="-30" y="-22.5" width="320.67" height="205" fill="white"/>
 <g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <polyline points="0,60 0,0 80,0 80,20"/>
@@ -30,7 +30,7 @@
 <line x1="73.5" y1="120" x2="70" y2="123.5" stroke-width="0.75"/>
 <polyline points="70,121 70,123.5 72.5,123.5" stroke-width="0.75"/>
 <path class="polarity" d="M71 105h4M73 103v4M71 135h4" stroke-width="1"/>
-<text x="94" y="120" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D1 Red</text>
+<text x="94" y="120" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D1 red</text>
 </g>
 <g class="part" data-node="D2" data-type="led" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="200" y1="100" x2="200" y2="114"/>
@@ -42,7 +42,7 @@
 <line x1="193.5" y1="120" x2="190" y2="123.5" stroke-width="0.75"/>
 <polyline points="190,121 190,123.5 192.5,123.5" stroke-width="0.75"/>
 <path class="polarity" d="M191 105h4M193 103v4M191 135h4" stroke-width="1"/>
-<text x="214" y="120" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D2 Green</text>
+<text x="214" y="120" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D2 green</text>
 </g>
 <g class="part" data-node="R1" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <line x1="80" y1="20" x2="80" y2="28"/>

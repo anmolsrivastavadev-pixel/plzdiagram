@@ -796,6 +796,27 @@ export function updateNodeKind(source: DiagramSpec, id: string, kind: string): D
   return spec;
 }
 
+// The properties `part_label` (crates/domains/src/electrical/layout.rs) draws without a label.
+const VALUE_PROPS: Record<string, string[]> = {
+  resistor: ["resistance_ohm"],
+  battery: ["voltage_v"],
+  capacitor: ["capacitance_f"],
+  inductor: ["inductance_h"],
+  lamp: ["power_w", "voltage_v"],
+  diode: ["forward_voltage_v", "color"],
+  led: ["forward_voltage_v", "color"],
+  ammeter: ["reading_a", "range_a"],
+  voltmeter: ["reading_v", "range_v"],
+  switch: ["state"],
+};
+
+export function labelHidesValue(node: DiagramSpec["nodes"][number]): boolean {
+  const props = (node.props ?? {}) as Record<string, unknown>;
+  return Boolean(node.label?.trim()) && (VALUE_PROPS[node.type] ?? []).some(
+    (name) => typeof props[name] === (name === "color" || name === "state" ? "string" : "number"),
+  );
+}
+
 export function updateNodeDetails(
   source: DiagramSpec,
   id: string,

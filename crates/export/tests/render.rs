@@ -34,7 +34,10 @@ fn render_preserves_input_and_reports_failures() {
             "/domain",
         ),
         (
-            example.replace("Red", r"Red\u0000"),
+            example.replace(
+                r#""props": {"color""#,
+                r#""label": "Red\u0000", "props": {"color""#,
+            ),
             "invalid_xml_character",
             "/nodes/2/label",
         ),
