@@ -15,6 +15,11 @@ export class DocumentHistory {
     this.redoStack = [];
   }
 
+  clear() {
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+
   undo(current: string): string | undefined {
     const previous = this.undoStack.pop();
     if (previous === undefined) return undefined;
