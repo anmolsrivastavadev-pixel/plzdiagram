@@ -36,6 +36,7 @@ import {
   updateNodeKind,
   updateSpecTitle,
   wirePotentialText,
+  saveSnapshot,
 } from "../src/editing.ts";
 import type { CatalogPart } from "../src/backend.ts";
 import type { DiagramSpec } from "../src/generated/spec.ts";
@@ -800,4 +801,32 @@ test("transition edits reject stale indices, ambiguous endpoints and other domai
   assert.equal(setTransition(flow, "work", "missing", ""), undefined);
   flow.nodes.push({ id: "work", type: "decision" });
   assert.equal(setTransition(flow, "work", "end", ""), undefined);
+});
+
+test("saveSnapshot commits first and reports exactly what was written", async () => {
+  let text = "old";
+  let written: string | undefined;
+  const saved = await saveSnapshot(
+    async () => {
+      text = "committed";
+      return true;
+    },
+    () => text,
+    async (source) => {
+      written = source;
+      text = "changed while the dialog was open";
+      return "a.json";
+    },
+  );
+  assert.equal(written, "committed");
+  assert.deepEqual(saved, { path: "a.json", source: "committed" });
+});
+
+test("saveSnapshot writes nothing when the pending edit cannot be applied", async () => {
+  const saved = await saveSnapshot(
+    async () => false,
+    () => "old",
+    async () => assert.fail("must not write"),
+  );
+  assert.equal(saved, undefined);
 });

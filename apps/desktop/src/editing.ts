@@ -70,6 +70,18 @@ export function documentNeedsReplacementGuard(
   return source.trim().length > 0 && !templateSources.includes(source);
 }
 
+// The text is read once, after pending edits commit, so only what was written counts as saved.
+export async function saveSnapshot(
+  commit: () => Promise<boolean>,
+  read: () => string,
+  write: (source: string) => Promise<string | null>,
+): Promise<{ path: string; source: string } | undefined> {
+  if (!(await commit())) return undefined;
+  const source = read();
+  const path = await write(source);
+  return path ? { path, source } : undefined;
+}
+
 export function circuitSummaryText(
   spec: DiagramSpec,
   point: OperatingPointValues,
