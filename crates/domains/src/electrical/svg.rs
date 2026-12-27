@@ -640,6 +640,26 @@ impl Reading {
     }
 }
 
+#[cfg(test)]
+mod reading_tests {
+    use super::{Bounds, Reading};
+
+    #[test]
+    fn a_line_too_wide_on_its_own_is_narrowed_to_the_gap() {
+        let reading = Reading {
+            text: "4.5 V · 4.5 mA".into(),
+            at: [0., 0.],
+            horizontal: false,
+            font: 10.,
+        };
+        let svg = reading.draw(&[[30., -20., 40., 40.]], &[], &mut Bounds(None));
+        // The voltage fits the 28 units before the obstacle; the current does not.
+        assert_eq!(svg.matches("<text").count(), 2);
+        assert_eq!(svg.matches("textLength").count(), 1);
+        assert!(svg.contains(r#"textLength="28" lengthAdjust"#));
+    }
+}
+
 fn current_arrow(
     node: &plzdiagram_core::Node,
     placement: &Placement<Point>,
