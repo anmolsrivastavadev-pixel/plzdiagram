@@ -6,12 +6,14 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::unreachable)
 )]
 
-use std::fmt::Write;
+use std::{collections::BTreeMap, fmt::Write};
 
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
-use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP, label_width};
-use crate::svg::{Canvas, num};
+use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP, engineering_text, label_width};
+use crate::svg::{Canvas, check_xml, escape, num};
+
+pub use crate::svg::DrawingOptions;
 
 type Point = [f64; 2];
 
@@ -84,11 +86,16 @@ impl Bounds {
 }
 
 fn points(points: &[Point]) -> String {
-    let pairs: Vec<_> = points
-        .iter()
-        .map(|&[x, y]| format!("{},{}", num(x), num(y)))
-        .collect();
-    pairs.join(" ")
+    let mut text = String::with_capacity(points.len() * 12);
+    for (index, &[x, y]) in points.iter().enumerate() {
+        if index != 0 {
+            text.push(' ');
+        }
+        text.push_str(&num(x));
+        text.push(',');
+        text.push_str(&num(y));
+    }
+    text
 }
 
 /// Count distinct wire directions at each route vertex. A crossing with no
@@ -159,33 +166,6 @@ fn junctions(routes: &[Vec<Point>]) -> Vec<Point> {
         .collect()
 }
 
-fn check_xml(text: &str, path: String) -> Result<(), Issue> {
-    if let Some(c) = text.chars().find(|&c| !matches!(c, '\t' | '\n' | '\r' | ' '..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..='\u{10ffff}')) {
-        return Err(Issue {
-            code: "invalid_xml_character",
-            path,
-            message: format!("SVG cannot contain the character U+{:04X}.", c as u32),
-            hint: "Remove this character or replace it with a space before exporting.".into(),
-        });
-    }
-    Ok(())
-}
-
-fn escape(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => escaped.push_str("&amp;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            '"' => escaped.push_str("&quot;"),
-            '\'' => escaped.push_str("&apos;"),
-            _ => escaped.push(c),
-        }
-    }
-    escaped
-}
-
 fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
     let [x, y, w, h] = [x0, y0, x1 - x0, y1 - y0].map(num);
     format!(r#"<rect x="{x}" y="{y}" width="{w}" height="{h}"/>"#)
@@ -194,19 +174,6 @@ fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
 /// Draw the resolved scene, with optional additional page margins in CSS pixels.
 pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<String, Issue> {
     draw_with_options(layout, canvas, margin, DrawingOptions::default())
-}
-
-/// Optional text beneath the diagram. Leave both unset for a bare circuit.
-#[derive(Default, Clone, Copy, Debug, PartialEq)]
-pub struct DrawingOptions<'a> {
-    /// Display the title from the input spec, if present.
-    pub show_title: bool,
-    /// A separate single-line explanation beneath the title.
-    pub caption: Option<&'a str>,
-    /// Use wider strokes and an opaque black/white palette.
-    pub high_contrast: bool,
-    /// Increase label and footer text by 40 percent.
-    pub large_text: bool,
 }
 
 /// Render an electrical SVG with optional presentation settings.
@@ -267,6 +234,15 @@ pub fn draw_with_options(
     }
     let canvas = &page;
     let stroke = style.lines();
+    let measurements = options.show_measurements.then(|| {
+        let point = super::physics::nominal_operating_point(&layout.spec);
+        let parts = point
+            .parts
+            .into_iter()
+            .map(|part| (part.index, part))
+            .collect::<BTreeMap<_, _>>();
+        (parts, point.wire_voltages)
+    });
     let mut bounds = Bounds(None);
     let write_error = |_: std::fmt::Error| Issue {
         code: "svg_format_error",
@@ -275,9 +251,26 @@ pub fn draw_with_options(
         hint: "Check the scene coordinates and labels before exporting again.".into(),
     };
     let mut body = format!("<g class=\"wires\" {stroke}>\n");
-    for route in &scene.routes {
+    let highest_potential = measurements
+        .as_ref()
+        .map(|(_, voltages)| {
+            voltages
+                .iter()
+                .flatten()
+                .fold(0.0_f64, |highest, voltage| highest.max(*voltage))
+        })
+        .unwrap_or(0.0);
+    for (index, route) in scene.routes.iter().enumerate() {
         route.iter().for_each(|&point| bounds.add(point));
-        writeln!(body, r#"<polyline points="{}"/>"#, points(route)).map_err(write_error)?;
+        let color = measurements
+            .as_ref()
+            .and_then(|(_, voltages)| voltages.get(index).copied().flatten())
+            .map(|voltage| {
+                let color = potential_color(voltage, highest_potential);
+                format!(r#" stroke="{color}""#)
+            })
+            .unwrap_or_default();
+        writeln!(body, r#"<polyline points="{}"{color}/>"#, points(route)).map_err(write_error)?;
     }
     body.push_str("</g>\n");
 
@@ -294,9 +287,9 @@ pub fn draw_with_options(
     }
 
     // check_geometry verified that the sorted IDs match the placement keys exactly.
-    let mut nodes: Vec<_> = layout.spec.nodes.iter().collect();
-    nodes.sort_unstable_by_key(|node| &node.id);
-    for (node, placement) in nodes.into_iter().zip(scene.nodes.values()) {
+    let mut nodes: Vec<_> = layout.spec.nodes.iter().enumerate().collect();
+    nodes.sort_unstable_by_key(|(_, node)| &node.id);
+    for ((index, node), placement) in nodes.into_iter().zip(scene.nodes.values()) {
         let id = &node.id;
         let kind = node.kind.as_str();
         let text = super::layout::part_label(node);
@@ -316,15 +309,45 @@ pub fn draw_with_options(
         bounds.add(placement.min);
         bounds.add(placement.max);
         body.push_str(&label(placement, &text, &mut bounds, style));
+        if let Some((measurements, _)) = measurements.as_ref()
+            && let Some(values) = measurements.get(&index)
+        {
+            body.push_str(&measurement_annotation(
+                node,
+                placement,
+                values.voltage_v,
+                values.current_a,
+                &mut bounds,
+                style,
+            ));
+            if let Some(current) = values.current_a {
+                body.push_str(&current_arrow(node, placement, current, &mut bounds));
+            }
+        }
         body.push_str("</g>\n");
     }
 
     let [left, _, right, mut baseline] = bounds.0.unwrap_or_default();
     let center = (left + right) / 2.;
     let title = layout.spec.title.as_deref().filter(|_| options.show_title);
+    let legend_text = if highest_potential > 0.0 {
+        Some(format!(
+            "Wire color: 0 V black · {} orange · {} red",
+            engineering_text(highest_potential / 2.0, "V"),
+            engineering_text(highest_potential, "V")
+        ))
+    } else {
+        None
+    };
     for (text, size, weight, path) in [
         (title, style.label * 1.3, "bold", "/spec/title"),
         (options.caption, style.label, "normal", "/options/caption"),
+        (
+            legend_text.as_deref(),
+            style.label * 0.9,
+            "normal",
+            "/options/show_measurements",
+        ),
     ] {
         let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
             continue;
@@ -369,17 +392,193 @@ pub fn draw_with_options(
     canvas.frame(bounds.0.unwrap_or_default(), &metadata, body, margin)
 }
 
+fn potential_color(voltage: f64, highest: f64) -> String {
+    if voltage <= 0.0 || highest <= 0.0 {
+        return "#202020".into();
+    }
+    let ratio = (voltage / highest).clamp(0.0, 1.0);
+    let blend = |a: f64, b: f64, t: f64| (a + (b - a) * t).round() as u8;
+    let (red, green, blue) = if ratio < 0.5 {
+        let t = ratio * 2.0;
+        (
+            blend(32.0, 245.0, t),
+            blend(32.0, 140.0, t),
+            blend(32.0, 0.0, t),
+        )
+    } else {
+        let t = ratio * 2.0 - 1.0;
+        (
+            blend(245.0, 214.0, t),
+            blend(140.0, 39.0, t),
+            blend(0.0, 40.0, t),
+        )
+    };
+    format!("#{red:02x}{green:02x}{blue:02x}")
+}
+
+fn measurement_summary(
+    node: &plzdiagram_core::Node,
+    voltage_v: Option<f64>,
+    current_a: Option<f64>,
+) -> String {
+    let kind = node.kind.as_str();
+    if kind == "battery" {
+        return [
+            voltage_v.map(|v| engineering_text(v, "V")),
+            current_a.map(|a| engineering_text(a.abs(), "A")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ");
+    }
+    let meter_reading = match kind {
+        "ammeter" => current_a,
+        "voltmeter" => voltage_v,
+        _ => None,
+    };
+    if let Some(nominal) = meter_reading {
+        if super::physics::ac_mode(node) {
+            return String::new();
+        }
+        let key = if kind == "ammeter" {
+            "reading_a"
+        } else {
+            "reading_v"
+        };
+        if node
+            .props
+            .get(key)
+            .and_then(|reading| reading.as_f64())
+            .is_some_and(|reading| super::physics::close(nominal, reading))
+        {
+            return String::new();
+        }
+        let unit = if kind == "ammeter" { "A" } else { "V" };
+        return format!("nominal {}", engineering_text(nominal, unit));
+    }
+    if matches!(kind, "ammeter" | "voltmeter") {
+        return String::new();
+    }
+    [
+        voltage_v.map(|v| engineering_text(v, "V")),
+        current_a.map(|a| engineering_text(a, "A")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" · ")
+}
+
+fn measurement_annotation(
+    node: &plzdiagram_core::Node,
+    placement: &Placement<Point>,
+    voltage_v: Option<f64>,
+    current_a: Option<f64>,
+    bounds: &mut Bounds,
+    style: Style,
+) -> String {
+    let text = measurement_summary(node, voltage_v, current_a);
+    if text.is_empty() {
+        return String::new();
+    }
+    let font = style.label * 0.8;
+    let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
+    let horizontal = x1 - x0 >= y1 - y0;
+    let (anchor, x, y) = if horizontal {
+        (
+            "middle",
+            (x0 + x1) / 2.0,
+            y0 - GAP - style.label / 2.0 - font - 6.0,
+        )
+    } else {
+        ("start", x1 + GAP, (y0 + y1) / 2.0 + font + 6.0)
+    };
+    let width = label_width(&text) * font / LABEL_FONT;
+    let left = if horizontal { x - width / 2.0 } else { x };
+    bounds.add([left, y - font / 2.0]);
+    bounds.add([left + width, y + font / 2.0]);
+    format!(
+        r#"<text class="measurement" x="{}" y="{}" text-anchor="{anchor}" dominant-baseline="middle" font-family="sans-serif" font-size="{}" fill="currentColor" opacity="0.72" stroke="none">{}</text>"#,
+        num(x),
+        num(y),
+        num(font),
+        escape(&text)
+    )
+}
+
+fn current_arrow(
+    node: &plzdiagram_core::Node,
+    placement: &Placement<Point>,
+    current_a: f64,
+    bounds: &mut Bounds,
+) -> String {
+    if !current_a.is_finite() || current_a == 0.0 {
+        return String::new();
+    }
+    let Some(part) = CATALOG.iter().find(|part| part.kind == node.kind) else {
+        return String::new();
+    };
+    if part.ports.len() != 2 {
+        return String::new();
+    }
+    let Some(port) = placement.ports.get(&part.ports[0]).copied() else {
+        return String::new();
+    };
+    let center = [
+        (placement.min[0] + placement.max[0]) / 2.0,
+        (placement.min[1] + placement.max[1]) / 2.0,
+    ];
+    let inward = [center[0] - port[0], center[1] - port[1]];
+    let length = inward[0].hypot(inward[1]);
+    if length == 0.0 {
+        return String::new();
+    }
+    let outward = [-inward[0] / length, -inward[1] / length];
+    let near = [port[0] + outward[0] * 4.0, port[1] + outward[1] * 4.0];
+    let far = [port[0] + outward[0] * 14.0, port[1] + outward[1] * 14.0];
+    let (start, end) = if current_a > 0.0 {
+        (far, near)
+    } else {
+        (near, far)
+    };
+    for point in [start, end] {
+        bounds.add(point);
+    }
+    let direction = [end[0] - start[0], end[1] - start[1]];
+    let shaft = direction[0].hypot(direction[1]);
+    if shaft == 0.0 {
+        return String::new();
+    }
+    let unit = [direction[0] / shaft, direction[1] / shaft];
+    let across = [-unit[1], unit[0]];
+    let base = [end[0] - unit[0] * 4.0, end[1] - unit[1] * 4.0];
+    let wing = 2.5;
+    let a = [base[0] + across[0] * wing, base[1] + across[1] * wing];
+    let b = [base[0] - across[0] * wing, base[1] - across[1] * wing];
+    for point in [a, b] {
+        bounds.add(point);
+    }
+    format!(
+        r#"<line class="measurement-current" x1="{}" y1="{}" x2="{}" y2="{}"/><path class="measurement-current" d="M{} {}L{} {}L{} {}Z" fill="currentColor" stroke="none"/>"#,
+        num(start[0]),
+        num(start[1]),
+        num(end[0]),
+        num(end[1]),
+        num(end[0]),
+        num(end[1]),
+        num(a[0]),
+        num(a[1]),
+        num(b[0]),
+        num(b[1]),
+    )
+}
+
 /// Text above horizontal parts and right of upright ones. Its estimated size grows the view.
 fn label(placement: &Placement<Point>, text: &str, bounds: &mut Bounds, style: Style) -> String {
     let font = style.label;
     let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
-    // Estimate the text box independently of the requested margin.
-    // Reserve an em for broad glyphs, including non-ASCII symbols.
-    let wide = text
-        .chars()
-        .filter(|c| !c.is_ascii() || "MWmw@%".contains(*c))
-        .count();
-    let width = (2.0 * label_width(text) + wide as f64 * LABEL_FONT) / 3.0 * (font / LABEL_FONT);
+    let width = crate::svg::text_width(text, font);
     let half_height = font / 2.0;
     let (anchor, [x, y], left) = if x1 - x0 >= y1 - y0 {
         let at = [(x0 + x1) / 2.0, y0 - GAP - font / 2.0];

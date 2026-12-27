@@ -1,5 +1,6 @@
 use plzdiagram_core::{Geometry, ResolvedLayout};
 use plzdiagram_domains::electrical::layout::layout;
+use plzdiagram_domains::flowchart::layout::layout as flowchart_layout;
 use plzdiagram_export::{Canvas, ExportError, ExportFormat::*, ExportOptions, Exporter};
 use resvg::tiny_skia::Pixmap;
 
@@ -101,6 +102,23 @@ fn json_round_trips_both_contracts_and_metadata() {
             );
         }
     }
+}
+
+#[test]
+fn flowchart_exports_use_the_shared_formats() {
+    let spec =
+        serde_json::from_str(include_str!("../../../examples/flowchart/review-loop.json")).unwrap();
+    let scene = flowchart_layout(&spec).unwrap();
+    let options = ExportOptions::default();
+    let svg = options.export(&scene, Svg).unwrap();
+    assert!(String::from_utf8(svg).unwrap().contains("flowchart-arrow"));
+    let png = options.export(&scene, Png).unwrap();
+    assert!(Pixmap::decode_png(&png).unwrap().width() > 0);
+    let json = options.export(&scene, LayoutJson).unwrap();
+    let restored: ResolvedLayout = serde_json::from_slice(&json).unwrap();
+    restored.check_geometry().unwrap();
+    let pdf = options.export(&scene, Pdf).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
 }
 
 #[test]
@@ -266,9 +284,9 @@ fn parallel_circuit_exports_share_the_resolved_ladder() {
     let options = ExportOptions::default();
     let bytes = options.export(&diagram, Png).unwrap();
     let image = Pixmap::decode_png(&bytes).unwrap();
-    assert_eq!((image.width(), image.height()), (1252, 440));
+    assert_eq!((image.width(), image.height()), (962, 615));
     let pdf = options.export(&diagram, Pdf).unwrap();
-    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 939 330]"));
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 721.5 461.25]"));
     let json = options.export(&diagram, LayoutJson).unwrap();
     assert_eq!(json, serde_json::to_vec(&diagram).unwrap());
     let svg = options.export(&diagram, Svg).unwrap();

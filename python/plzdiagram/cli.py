@@ -34,10 +34,16 @@ def parse_args(argv):
     connect.add_argument("end", metavar="TO")
     connect.add_argument("--label")
     check = commands.add_parser("validate", help="print processor issues as JSON")
-    render = commands.add_parser("render", help="render an electrical circuit as SVG")
+    render = commands.add_parser("render", help="export a supported diagram")
     for command in (check, render):
         command.add_argument("spec", nargs="?", help="file, JSON or -")
-    render.add_argument("-o", "--output", type=Path, help="SVG file (default: stdout)")
+    render.add_argument(
+        "-o", "--output", type=Path, help="output file (default: stdout)"
+    )
+    render.add_argument(
+        "--format",
+        help="svg, png, pdf or json (default: output extension or SVG on stdout)",
+    )
 
     first = argv[0] if argv else "-h"
     if first == "-" or (not first.startswith("-") and first not in commands.choices):
@@ -59,7 +65,7 @@ def read_spec(source):
     return path.read_bytes(), path
 
 
-def write_svg(output, source, svg):
+def write_output(output, source, data):
     from tempfile import TemporaryDirectory
 
     try:
@@ -74,28 +80,32 @@ def write_svg(output, source, svg):
             or not dest.st_mode & 0o222
             or not os.access(output, os.W_OK)
         ):
-            raise ValueError(f"{output}: choose a writable regular file for SVG output")
+            raise ValueError(f"{output}: choose a writable regular file for output")
         if source is not None and os.path.samestat(dest, os.stat(source)):
-            raise ValueError(f"{output}: choose an SVG path different from the input")
+            raise ValueError(
+                f"{output}: choose an output path different from the input"
+            )
         if DATABASE.exists() and output.samefile(DATABASE):
-            raise ValueError(f"choose an SVG path different from {DATABASE}")
+            raise ValueError(f"choose an output path different from {DATABASE}")
 
     # A private directory lets the OS apply the normal file creation mask.
     with TemporaryDirectory(dir=output.parent) as directory:
-        temp = Path(directory) / "drawing.svg"
-        temp.write_bytes(svg)
+        temp = Path(directory) / "drawing"
+        temp.write_bytes(data)
         if dest is not None and os.name == "posix":
             temp.chmod(dest.st_mode & 0o777)
         temp.replace(output)
 
 
-def process(data, render=False, output=None, source=None):
-    ok, result = _native.process_json(data, render)
+def process(data, render=False, output=None, source=None, output_format=None):
+    if output_format is None and output and output.suffix:
+        output_format = output.suffix[1:]
+    ok, result = _native.process_json(data, render, output_format)
     if ok and render:
         if output is None:
             sys.stdout.buffer.write(result)
         else:
-            write_svg(output, source, result)
+            write_output(output, source, result)
     else:
         sys.stdout.buffer.writelines((result, b"\n"))
     return int(not ok)
@@ -117,7 +127,9 @@ def main(argv: list[str] | None = None) -> int:
                 return result
             data, path = result
         output = getattr(args, "output", None)
-        return process(data, args.command == "render", output, path)
+        return process(
+            data, args.command == "render", output, path, getattr(args, "format", None)
+        )
     except (OSError, ValueError) as error:
         print(f"{Path(sys.argv[0]).stem}: {error}", file=sys.stderr)
         return 2
