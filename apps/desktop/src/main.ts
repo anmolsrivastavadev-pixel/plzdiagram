@@ -33,6 +33,7 @@ import {
   insertGround,
   insertParallelPart,
   insertSeriesPart,
+  labelHidesValue,
   measurementText,
   ohmLawText,
   outwardTextPlacement,
@@ -1353,8 +1354,11 @@ function renderInspector() {
       </label>
       <label class="label-field">
         <span>Label</span>
-        <input data-edit="label" value="${escapeHtml(node.label ?? "")}" placeholder="No label" />
+        <input data-edit="label" value="${escapeHtml(node.label ?? "")}" placeholder="No label"${
+          labelHidesValue(node) ? ' aria-describedby="label-hint"' : ""
+        } />
       </label>
+      ${labelHidesValue(node) ? `<p id="label-hint" class="label-hint">Shown instead of the value. Clear it to show the value.</p>` : ""}
       <div class="inspector-actions">
         ${
           !flowchart && kinds.includes(node.type)

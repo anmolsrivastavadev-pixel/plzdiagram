@@ -2,11 +2,11 @@
   "domain": "electrical",
   "title": "Two LEDs in parallel with branch resistors",
   "nodes": [
-    {"id": "B1", "type": "battery",  "label": "9 V",   "props": {"voltage_v": 9}},
-    {"id": "R1", "type": "resistor", "label": "470 Ω", "props": {"resistance_ohm": 470}},
-    {"id": "D1", "type": "led",      "label": "Red",   "props": {"color": "red"}},
-    {"id": "D2", "type": "led",      "label": "Green", "props": {"color": "green"}},
-    {"id": "R2", "type": "resistor", "label": "470 Ω", "props": {"resistance_ohm": 470}}
+    {"id": "B1", "type": "battery",  "props": {"voltage_v": 9}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 470}},
+    {"id": "D1", "type": "led",      "props": {"color": "red"}},
+    {"id": "D2", "type": "led",      "props": {"color": "green"}},
+    {"id": "R2", "type": "resistor", "props": {"resistance_ohm": 470}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "R1.a"},

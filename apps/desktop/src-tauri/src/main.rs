@@ -664,7 +664,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert!(svg.contains("Equal resistors divide 6 V into two 3 V drops"));
+        assert!(svg.contains("Voltage divider"));
         assert!(svg.contains(r#"stroke-width="2.25""#));
         assert!(svg.contains(r#"font-size="14""#));
     }

@@ -1,10 +1,10 @@
 {
   "domain": "electrical",
-  "title": "Two identical lamps in series",
+  "title": "Two lamps in series",
   "nodes": [
-    {"id": "B1", "type": "battery", "label": "6 V", "props": {"voltage_v": 6}},
-    {"id": "L1", "type": "lamp", "label": "L1 3 V", "props": {"voltage_v": 3}},
-    {"id": "L2", "type": "lamp", "label": "L2 3 V", "props": {"voltage_v": 3}}
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
+    {"id": "L1", "type": "lamp", "props": {"voltage_v": 3}},
+    {"id": "L2", "type": "lamp", "props": {"voltage_v": 3}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "L1.a"},

@@ -1,6 +1,6 @@
 {
   "domain": "electrical",
-  "title": "Equal resistors divide 6 V into two 3 V drops",
+  "title": "Voltage divider",
   "nodes": [
     {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
     {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 1000}},

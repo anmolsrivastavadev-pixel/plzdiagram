@@ -1,9 +1,9 @@
 {
   "domain": "electrical",
-  "title": "Two identical lamps in series (second lamp never declared)",
+  "title": "Two lamps in series (second lamp never declared)",
   "nodes": [
-    {"id": "B1", "type": "battery", "label": "6 V", "props": {"voltage_v": 6}},
-    {"id": "L1", "type": "lamp", "label": "3 V", "props": {"voltage_v": 3}}
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
+    {"id": "L1", "type": "lamp", "props": {"voltage_v": 3}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "L1.a"},

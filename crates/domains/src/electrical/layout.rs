@@ -139,6 +139,7 @@ impl Tree {
 }
 
 /// The layout and drawing must reserve space for exactly the same text.
+/// The desktop's `labelHidesValue` lists the same value properties.
 pub(super) fn part_label(node: &plzdiagram_core::Node) -> String {
     let id = &node.id;
     let quantity = |key: &str, unit: &str| {
@@ -1168,5 +1169,36 @@ mod tests {
         assert_eq!(issue.path, "/nodes/3");
         assert!(issue.message.contains("D2.anode"));
         assert!(issue.hint.contains("D2.anode"));
+    }
+
+    #[test]
+    fn built_in_example_labels_never_replace_a_part_value() {
+        fn check(dir: &std::path::Path) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                let name = path.to_str().unwrap();
+                if path.is_dir() {
+                    check(&path);
+                } else if name.ends_with(".json") && !name.ends_with(".issues.json") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+                    if name.ends_with(".layout.json") {
+                        json = json["spec"].take();
+                    }
+                    let spec: DiagramSpec = serde_json::from_value(json).unwrap();
+                    for node in spec.nodes.iter().filter(|_| spec.domain == "electrical") {
+                        let mut bare = node.clone();
+                        bare.label = None;
+                        assert!(
+                            node.label.as_ref().is_none_or(|label| *label == node.id)
+                                || part_label(&bare) == node.id,
+                            "{name}: remove the label of {} so its value is drawn",
+                            node.id
+                        );
+                    }
+                }
+            }
+        }
+        check(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples"));
     }
 }

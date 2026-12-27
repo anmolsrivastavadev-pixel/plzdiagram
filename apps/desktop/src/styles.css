@@ -868,6 +868,10 @@ p {
   font-size: 12px;
 }
 
+.component-summary .label-hint {
+  margin-bottom: 6px;
+}
+
 .inspector-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

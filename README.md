@@ -211,9 +211,9 @@ for standard output.
 
 ```sh
 plz new lamp
-plz add B battery --label "9 V" --props '{"voltage_v":9}'
-plz add R resistor --label "470 Ω" --props '{"resistance_ohm":470}'
-plz add D led --label "Red"
+plz add B battery --props '{"voltage_v":9}'
+plz add R resistor --props '{"resistance_ohm":470}'
+plz add D led --props '{"color":"red"}'
 plz connect B.positive R.a
 plz connect R.b D.anode
 plz connect D.cathode B.negative

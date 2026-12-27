@@ -181,6 +181,8 @@ fn a_switch_without_a_state_defaults_to_open() {
         "../../../examples/electrical/symbols/switch.json"
     ))
     .unwrap();
+    // Fixed text, so only the switch symbol can differ.
+    spec.nodes[1].label = Some("S1".into());
     let original = svg(&layout(&spec).unwrap());
     spec.nodes[1].props.clear();
     assert_eq!(svg(&layout(&spec).unwrap()), original);
@@ -440,7 +442,7 @@ fn accessible_text_follows_the_circuit_and_escapes_titles() {
     let image = svg(&scene);
     assert_eq!(image, expected);
     assert!(image.contains("<title>Electrical circuit with battery, resistor and LED</title>"));
-    assert!(image.contains("resistor R1 470 Ω, then LED D1 Red"));
+    assert!(image.contains("resistor R1 470 Ω, then LED D1 red"));
     assert!(image.find("<desc>").unwrap() < image.find("<rect ").unwrap());
     use plzdiagram_domains::{
         electrical::svg::{DrawingOptions, draw_with_options},

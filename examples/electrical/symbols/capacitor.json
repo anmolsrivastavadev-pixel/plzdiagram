@@ -5,7 +5,6 @@
     {
       "id": "B1",
       "type": "battery",
-      "label": "9 V",
       "props": {
         "voltage_v": 9
       }
@@ -13,7 +12,6 @@
     {
       "id": "C1",
       "type": "capacitor",
-      "label": "C1 100 nF",
       "props": {
         "capacitance_f": 1e-07
       }
@@ -21,7 +19,6 @@
     {
       "id": "C2",
       "type": "capacitor",
-      "label": "C2 100 nF",
       "props": {
         "capacitance_f": 1e-07
       }
