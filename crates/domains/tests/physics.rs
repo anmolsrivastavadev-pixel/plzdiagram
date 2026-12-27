@@ -279,7 +279,7 @@ fn picovolt_readings_remain_visible_in_diagnostics_and_drawings() {
     .unwrap();
     let svg = String::from_utf8(image).unwrap();
     assert!(svg.contains("nominal 3 pV"));
-    assert!(svg.contains("6 pV red"));
+    assert!(svg.contains(">6 pV</text>"));
     spec.nodes[3].props.insert("reading_v".into(), 3e-12.into());
     assert!(validate(&spec).is_empty());
 }

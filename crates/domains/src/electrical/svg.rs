@@ -11,7 +11,7 @@ use std::{collections::BTreeMap, fmt::Write};
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
 use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP, engineering_text, label_width};
-use crate::svg::{Canvas, check_xml, escape, num};
+use crate::svg::{Canvas, check_xml, escape, num, text_width};
 
 pub use crate::svg::DrawingOptions;
 
@@ -169,6 +169,79 @@ fn junctions(routes: &[Vec<Point>]) -> Vec<Point> {
 fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
     let [x, y, w, h] = [x0, y0, x1 - x0, y1 - y0].map(num);
     format!(r#"<rect x="{x}" y="{y}" width="{w}" height="{h}"/>"#)
+}
+
+/// Key to the wire colours: a swatch for each voltage on the drawing, lowest first.
+/// Each reading is centred under its swatch, so spacing stays even in any font.
+fn voltage_legend(
+    voltages: &[Option<f64>],
+    highest: f64,
+    [left, right]: [f64; 2],
+    top: f64,
+    bounds: &mut Bounds,
+    style: Style,
+) -> String {
+    let mut voltages: Vec<f64> = voltages
+        .iter()
+        .flatten()
+        // Subtracting drops can leave a remainder such as 1e-15 V instead of zero.
+        .map(|&v| if v.abs() <= highest * 1e-9 { 0.0 } else { v })
+        .collect();
+    voltages.sort_unstable_by(f64::total_cmp);
+    let mut entries: Vec<_> = voltages
+        .into_iter()
+        .map(|v| (engineering_text(v, "V"), potential_color(v, highest)))
+        .collect();
+    entries.dedup_by(|a, b| a.0 == b.0);
+
+    let font = style.label * 0.9;
+    let swatch = 18.0;
+    let column = entries.iter().fold(swatch, |widest, (text, _)| {
+        text_width(text, font).max(widest)
+    });
+    let gap = 3.0 * GAP;
+    let per_row = (((right - left + gap) / (column + gap)) as usize).max(1);
+    let center = (left + right) / 2.0;
+    let text = |x: f64, y: f64, content: &str| {
+        format!(
+            "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"{}\" fill=\"currentColor\">{content}</text>\n",
+            num(x),
+            num(y),
+            num(font)
+        )
+    };
+    let mut add = |width: f64, y: f64| {
+        bounds.add([center - width / 2.0, y - font]);
+        bounds.add([center + width / 2.0, y + font * 0.4]);
+    };
+
+    let heading = "Wire voltage";
+    let mut baseline = top + font;
+    add(text_width(heading, font), baseline);
+    let mut legend = format!("<g class=\"legend\">\n{}", text(center, baseline, heading));
+    // Share the entries evenly rather than leaving one alone on the last row.
+    let row_length = entries.len().div_ceil(entries.len().div_ceil(per_row));
+    for row in entries.chunks(row_length.max(1)) {
+        // A wider gap above than below ties each swatch to the reading under it.
+        let y = baseline + 3.0 * GAP;
+        baseline = y + GAP / 2.0 + font;
+        let middle = (row.len() - 1) as f64 / 2.0;
+        add(2.0 * middle * (column + gap) + column, baseline);
+        for (i, (reading, color)) in row.iter().enumerate() {
+            let x = center + (i as f64 - middle) * (column + gap);
+            legend.push_str(&format!(
+                "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{color}\" stroke-width=\"{}\"/>\n",
+                num(x - swatch / 2.0),
+                num(y),
+                num(x + swatch / 2.0),
+                num(y),
+                num(style.stroke * 2.0)
+            ));
+            legend.push_str(&text(x, baseline, reading));
+        }
+    }
+    legend.push_str("</g>\n");
+    legend
 }
 
 /// Draw the resolved scene, with optional additional page margins in CSS pixels.
@@ -330,24 +403,9 @@ pub fn draw_with_options(
     let [left, _, right, mut baseline] = bounds.0.unwrap_or_default();
     let center = (left + right) / 2.;
     let title = layout.spec.title.as_deref().filter(|_| options.show_title);
-    let legend_text = if highest_potential > 0.0 {
-        Some(format!(
-            "Wire color: 0 V black · {} orange · {} red",
-            engineering_text(highest_potential / 2.0, "V"),
-            engineering_text(highest_potential, "V")
-        ))
-    } else {
-        None
-    };
     for (text, size, weight, path) in [
         (title, style.label * 1.3, "bold", "/spec/title"),
         (options.caption, style.label, "normal", "/options/caption"),
-        (
-            legend_text.as_deref(),
-            style.label * 0.9,
-            "normal",
-            "/options/show_measurements",
-        ),
     ] {
         let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
             continue;
@@ -362,6 +420,18 @@ pub fn draw_with_options(
             r#"<text x="{}" y="{}" text-anchor="middle" font-family="sans-serif" font-size="{}" font-weight="{weight}" fill="currentColor">{}</text>"#,
             num(center), num(baseline), num(size), escape(text)
         ).map_err(write_error)?;
+    }
+    if let Some((_, voltages)) = measurements.as_ref()
+        && highest_potential > 0.0
+    {
+        body.push_str(&voltage_legend(
+            voltages,
+            highest_potential,
+            [left, right],
+            baseline + 2. * GAP,
+            &mut bounds,
+            style,
+        ));
     }
     // The input title is optional presentation text. By default the
     // accessible name is a concise summary of the actual components.
