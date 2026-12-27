@@ -33,10 +33,10 @@ and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references and electrical pins, properties and meter wiring.
-The desktop project builds a minimal window. The Rust core can lay out electrical
+The Rust core can lay out electrical
 series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
-diagrams and renders SVG through the same Rust code; the desktop app does not render yet. Other layouts, additional domain rules, viewer
-drawing and inspection are planned. The geometry files in [tests/contracts](tests/contracts)
+diagrams and renders SVG through the same Rust code. The desktop app opens a circuit file, shows the same drawing with pan, zoom and part
+details, and exports SVG, PNG and PDF. Other layouts and additional domain rules are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
 ## Architecture
@@ -47,11 +47,11 @@ are hand-written interface examples.
 | [Built-in domains](crates/domains/src) | Electrical catalog, validation, schema generation, layout and SVG drawing |
 | [Export](crates/export) | Rust `render` command, encoders and file output |
 | [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plz` and `plzdiagram` commands in one wheel |
-| [Desktop app](apps/desktop) | Tauri 2 shell, TypeScript viewer interfaces and Vite build |
+| [Desktop app](apps/desktop) | Tauri 2 window with native file dialogs, TypeScript viewer and Vite build |
 | [Schemas](schemas) | Generated JSON Schema contracts for agents and external consumers |
 
-The processor owns the resolved geometry. The viewer will accept either a
-specification to process or an already resolved layout to inspect. External
+The processor owns the resolved geometry. The desktop viewer opens
+specifications and shows the SVG that Rust draws from them. External
 tools can consume the same layout without running the desktop app. The
 [contract notes](schemas/README.md) explain coordinates and versioning.
 
@@ -245,10 +245,27 @@ npm test
 npm run tauri -- build --debug --no-bundle -- --locked
 ```
 
-Use `npm run tauri -- dev` for a local development window. The scaffold
-does not select a 2D or 3D rendering library. Future performance checks
-should measure time to the first usable diagram, memory, and frame times
-during pan, zoom and rotation on each platform.
+Use `npm run tauri -- dev` for a local development window.
+
+![A parallel LED circuit open in the desktop app, with D1 selected](docs/desktop.png)
+
+Choose **Open** and pick a spec, for example `examples/electrical/parallel.json`.
+If the file can't be drawn, the window lists every problem with its JSON Pointer
+and repair hint. Fix the file and choose **Check again**.
+
+| Action | Mouse or trackpad | Keyboard |
+| --- | --- | --- |
+| Open a file | **Open** | `Ctrl`/`⌘` + `O` |
+| Pan | Drag, or scroll | Arrow keys with the drawing focused |
+| Zoom | `Ctrl`/`⌘` + scroll, or **−** and **+** | `-` and `+` |
+| Show the whole circuit | **Fit** | `0` |
+| See a part's type, label, pins and properties | Click it in the drawing or the list | `Tab` to the list, then `Enter` |
+| Clear the selection | Click an empty area | `Esc` |
+
+100% is the size of an exported SVG. **SVG**, **PNG** and **PDF** save the whole
+drawing whatever the zoom or selection, with the same defaults as the Rust
+`render` command. An export never replaces the file you opened. A name typed
+without the format's extension gets it added.
 
 ### Checks and contract updates
 

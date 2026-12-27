@@ -4,9 +4,64 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>plzdiagram</title>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main id="app"></main>
+    <header>
+      <button data-action="open" title="Open a file (Ctrl or ⌘ + O)">Open</button>
+      <button data-action="reload" title="Read this file again" hidden>Reload</button>
+      <h1 id="name">No file open</h1>
+      <div class="segments" role="group" aria-label="Export as">
+        <span aria-hidden="true">Export</span>
+        <button data-action="svg" aria-label="Export SVG" disabled>SVG</button>
+        <button data-action="png" aria-label="Export PNG" disabled>PNG</button>
+        <button data-action="pdf" aria-label="Export PDF" disabled>PDF</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="welcome">
+        <div class="loop">
+          <button data-action="open">Open a circuit</button>
+          <svg class="battery" viewBox="0 0 36 18" aria-hidden="true">
+            <path d="M0 0h36v2H0zM8 13h20v5H8z" />
+          </svg>
+          <p>Choose a diagram JSON file to see its circuit drawn here.</p>
+        </div>
+      </section>
+
+      <section id="problems" aria-labelledby="summary" hidden>
+        <div class="report">
+          <h2 id="summary"></h2>
+          <p>Fix the file, then check it again.</p>
+          <ul id="issues"></ul>
+          <div class="actions">
+            <button data-action="reload">Check again</button>
+            <button data-action="open">Open another file</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="stage" tabindex="0" aria-label="Circuit drawing" hidden></section>
+
+      <aside id="inspector" aria-label="Parts" hidden>
+        <section>
+          <h2>Parts <span id="count"></span></h2>
+          <ul id="parts"></ul>
+        </section>
+        <section id="details" aria-live="polite"></section>
+      </aside>
+    </main>
+
+    <footer>
+      <p id="status" role="status"></p>
+      <div class="segments" id="zoom" role="group" aria-label="Zoom" hidden>
+        <button data-action="zoom-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+        <output id="percent"></output>
+        <button data-action="zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <button data-action="fit" title="Fit the whole circuit (0)">Fit</button>
+      </div>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

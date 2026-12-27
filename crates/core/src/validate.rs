@@ -12,6 +12,23 @@ pub struct Issue {
     pub hint: String,
 }
 
+impl DiagramSpec {
+    /// Parse JSON text, reporting bad syntax or fields the same way as any other problem.
+    pub fn parse(json: &[u8]) -> Result<Self, Issue> {
+        serde_json::from_slice(json).map_err(|error| Issue {
+            code: "invalid_json",
+            path: String::new(),
+            message: format!("{error}."),
+            hint: if error.is_data() {
+                "Check the field names and value types against spec.schema.json."
+            } else {
+                "Correct the JSON syntax at the reported line and column."
+            }
+            .into(),
+        })
+    }
+}
+
 /// Check connections in a domain without a component catalog.
 pub fn validate(spec: &DiagramSpec) -> Vec<Issue> {
     validate_with_catalog(spec, None)

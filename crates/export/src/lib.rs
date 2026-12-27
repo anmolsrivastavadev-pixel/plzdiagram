@@ -6,6 +6,9 @@ use std::{
     path::Path,
 };
 
+mod document;
+
+pub use document::Document;
 pub use plzdiagram_core::{ExportFormat, Exporter};
 use plzdiagram_core::{Issue, ResolvedLayout};
 use plzdiagram_domains::electrical;
@@ -223,7 +226,12 @@ impl ExportOptions {
             .parent()
             .filter(|dir| !dir.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."));
-        let mut tmp = builder.tempfile_in(dir).map_err(ExportError::Io)?;
+        // The system error names the temporary file, which means nothing to the caller.
+        let mut tmp = builder.tempfile_in(dir).map_err(|e| {
+            let (dir, kind) = (dir.display(), e.kind());
+            let message = format!("{dir}: {kind}. Choose a folder you can write to.");
+            ExportError::Io(io::Error::new(kind, message))
+        })?;
         tmp.write_all(&bytes).map_err(ExportError::Io)?;
         #[cfg(unix)]
         if let Some(mode) = existing_mode {

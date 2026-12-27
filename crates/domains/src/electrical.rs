@@ -1,8 +1,10 @@
-//! Electrical input checks. Layout is still independent of validation.
+//! Electrical catalog, input checks and the engine that ties them to the layout.
 pub mod catalog;
 mod topology;
 pub use catalog::CATALOG;
-use plzdiagram_core::{DiagramSpec, Issue, Node};
+use plzdiagram_core::{
+    Component, DiagramSpec, Domain, Issue, Node, ResolvedLayout, validate_with_catalog,
+};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -14,8 +16,26 @@ pub mod svg;
 
 pub const DOMAIN: Builtin = Builtin {
     id: "electrical",
-    engine: None,
+    engine: Some(&Engine),
 };
+
+struct Engine;
+
+impl Domain for Engine {
+    fn catalog(&self) -> &[Component] {
+        &CATALOG
+    }
+
+    fn validate(&self, spec: &DiagramSpec) -> Vec<Issue> {
+        let mut issues = validate_with_catalog(spec, Some(&CATALOG));
+        validate(spec, &mut issues);
+        issues
+    }
+
+    fn layout(&self, spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
+        layout::layout(spec)
+    }
+}
 
 pub const ID_PATTERN: &str = "^[A-Za-z0-9_-]+$";
 pub const ENDPOINT_PATTERN: &str = r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?$";
@@ -41,7 +61,7 @@ fn issue(
     }
 }
 
-pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
+fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
     for (index, node) in spec.nodes.iter().enumerate() {
         if !valid_id(&node.id) {
             issues.push(issue(
