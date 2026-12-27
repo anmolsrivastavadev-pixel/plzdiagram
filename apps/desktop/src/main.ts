@@ -8,9 +8,9 @@ import {
   exportSvg,
   listCatalog,
   listExamples,
-  openSpecFile,
   openSpecPath,
   operatingPoint,
+  pickSpecFile,
   renderSvg,
   resolveLayout,
   saveSpecFile,
@@ -42,6 +42,7 @@ import {
   propertyDisplayName,
   propertyInputValue,
   quickFixForIssue,
+  readAfterReplacement,
   removeFlowchartNode,
   removeTransition,
   removePart,
@@ -1664,17 +1665,17 @@ function useOpenedSpec(opened: SpecFile) {
 
 async function openDocumentFile() {
   try {
-    const opened = await openSpecFile();
-    if (opened && (await confirmDocumentReplacement())) useOpenedSpec(opened);
+    const path = await pickSpecFile();
+    if (path) await openSpecAt(path);
   } catch (error) {
     showToast(commandError(error).message);
   }
 }
 
-async function openDroppedSpec(path: string) {
+async function openSpecAt(path: string) {
   try {
-    const opened = await openSpecPath(path);
-    if (await confirmDocumentReplacement()) useOpenedSpec(opened);
+    const opened = await readAfterReplacement(confirmDocumentReplacement, () => openSpecPath(path));
+    if (opened) useOpenedSpec(opened);
   } catch (error) {
     showToast(commandError(error).message);
   }
@@ -2028,7 +2029,7 @@ void getCurrentWebview()
     viewport.classList.remove("drop-target");
     const path = specDropPath(event.payload.paths);
     if (path) {
-      void openDroppedSpec(path);
+      void openSpecAt(path);
     } else {
       showToast("Drop a spec JSON file");
     }

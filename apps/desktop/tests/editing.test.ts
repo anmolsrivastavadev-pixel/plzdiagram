@@ -20,6 +20,7 @@ import {
   propertyDisplayName,
   propertyInputValue,
   quickFixForIssue,
+  readAfterReplacement,
   removeFlowchartNode,
   removeTransition,
   removePart,
@@ -594,6 +595,18 @@ test("documentNeedsReplacementGuard protects only unsaved work", () => {
   assert.equal(documentNeedsReplacementGuard("saved", "saved", []), false);
   assert.equal(documentNeedsReplacementGuard("edited", "saved", []), true);
   assert.equal(documentNeedsReplacementGuard("  \n", undefined, []), false);
+});
+
+test("readAfterReplacement reads only after unsaved work is resolved", async () => {
+  let file = "old";
+  const saveThenContinue = async () => {
+    await Promise.resolve();
+    file = "saved from the prompt";
+    return true;
+  };
+  assert.equal(await readAfterReplacement(saveThenContinue, async () => file), "saved from the prompt");
+  const cancel = async () => false;
+  assert.equal(await readAfterReplacement(cancel, () => assert.fail("read after Cancel")), undefined);
 });
 
 test("circuitSummaryText describes the solved circuit in plain text", () => {
