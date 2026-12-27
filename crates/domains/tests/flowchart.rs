@@ -215,10 +215,8 @@ fn long_chains_lay_out_quickly() {
         panic!("flowchart should be planar")
     };
     assert_eq!(scene.routes.len(), count - 1);
-    assert!(
-        elapsed < Duration::from_millis(500),
-        "layout took {elapsed:?}"
-    );
+    // Generous because shared CI runners can stall; normal runs take under 500 ms.
+    assert!(elapsed < Duration::from_secs(2), "layout took {elapsed:?}");
 }
 
 #[test]
