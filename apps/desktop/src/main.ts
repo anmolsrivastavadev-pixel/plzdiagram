@@ -409,6 +409,14 @@ function commitDocument(source: string) {
   updateHistoryButtons();
 }
 
+// For a different document: its own history, so Undo cannot put one file's contents under another's name.
+function loadDocument(source: string) {
+  flushTypingHistory();
+  history.clear();
+  writeDocument(source);
+  updateHistoryButtons();
+}
+
 type UnsavedChoice = "save" | "discard" | "cancel";
 let resolveUnsavedChoice: ((choice: UnsavedChoice) => void) | undefined;
 
@@ -1447,7 +1455,7 @@ async function loadExample(id: string) {
   selectedNode = undefined;
   selectedWire = undefined;
   autoFit = true;
-  commitDocument(example.source);
+  loadDocument(example.source);
   // Native selects regain focus after the picker closes.
   setTimeout(() => exampleSelect.blur());
 }
@@ -1464,8 +1472,8 @@ async function newStarterDiagram() {
   selectedNode = flowchart ? "work" : "R1";
   selectedWire = undefined;
   autoFit = true;
-  replaceDocument(flowchart ? starterFlowchartSpec() : starterSpec());
-  showToast(`New starter ${flowchart ? "flowchart" : "circuit"} — Undo restores the previous document`);
+  loadDocument(starterDocumentSource(flowchart ? starterFlowchartSpec() : starterSpec()));
+  showToast(`New starter ${flowchart ? "flowchart" : "circuit"}`);
 }
 
 function insertPart() {
@@ -1650,7 +1658,7 @@ function useOpenedSpec(opened: SpecFile) {
   selectedNode = undefined;
   selectedWire = undefined;
   autoFit = true;
-  commitDocument(opened.source);
+  loadDocument(opened.source);
   showToast(`Opened ${pathFilename(opened.path)}`);
 }
 

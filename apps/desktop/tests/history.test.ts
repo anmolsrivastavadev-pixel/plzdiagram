@@ -23,3 +23,17 @@ test("a new edit clears redo and ignores unchanged snapshots", () => {
   assert.equal(history.canRedo, false);
   assert.equal(history.redo("edited"), undefined);
 });
+
+test("clear leaves nothing of the previous document to undo or redo", () => {
+  const history = new DocumentHistory();
+  history.record("a", "a edited");
+  history.record("a edited", "a edited again");
+  history.undo("a edited again");
+  history.clear();
+  assert.equal(history.canUndo, false);
+  assert.equal(history.canRedo, false);
+  assert.equal(history.undo("b"), undefined);
+  assert.equal(history.redo("b"), undefined);
+  history.record("b", "b edited");
+  assert.equal(history.undo("b edited"), "b");
+});
