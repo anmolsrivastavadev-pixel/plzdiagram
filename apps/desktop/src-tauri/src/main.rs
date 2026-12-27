@@ -190,7 +190,7 @@ async fn export_svg(
 }
 
 #[tauri::command]
-async fn open_spec_file(app: tauri::AppHandle) -> Result<Option<SpecFile>, CommandError> {
+async fn pick_spec_file(app: tauri::AppHandle) -> Result<Option<String>, CommandError> {
     let Some(file) = app
         .dialog()
         .file()
@@ -205,7 +205,7 @@ async fn open_spec_file(app: tauri::AppHandle) -> Result<Option<SpecFile>, Comma
             format!("Cannot use the selected file: {error}."),
         )
     })?;
-    read_spec_path(path).map(Some)
+    Ok(Some(path.display().to_string()))
 }
 
 fn read_spec_path(path: PathBuf) -> Result<SpecFile, CommandError> {
@@ -510,7 +510,7 @@ fn main() {
             export_svg,
             list_catalog,
             list_examples,
-            open_spec_file,
+            pick_spec_file,
             open_spec_path,
             operating_point,
             render_svg,

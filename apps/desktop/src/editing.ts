@@ -53,6 +53,14 @@ export function specDropPath(paths: readonly string[]): string | undefined {
   return paths.find((path) => path.toLowerCase().endsWith(".json"));
 }
 
+// Saving from the prompt may rewrite the chosen file, so read only after it settles.
+export async function readAfterReplacement<T>(
+  confirm: () => Promise<boolean>,
+  read: () => Promise<T>,
+): Promise<T | undefined> {
+  return (await confirm()) ? read() : undefined;
+}
+
 export function documentNeedsReplacementGuard(
   source: string,
   savedSource: string | undefined,
