@@ -31,7 +31,8 @@ Built:
   a different negative terminal is grounded. Other batteries keep their pin
   orientation as two-pin elements. Ground taps share the return rail.
   The `plz` CLI renders SVG through `plzdiagram_domains::render_svg` via PyO3.
-  The desktop app and `Builtin::engine` are still pending.
+- `Builtin::engine` holds a domain's `Domain` implementation. Only `electrical` has one.
+  `plzdiagram_domains::resolve` and `validate` look it up from the spec's domain.
 - Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).
   Rust `render` supports SVG, PNG, PDF and resolved layout JSON. The drawing
   formats share `electrical::svg`. Keep the default SVG byte-stable against
@@ -42,11 +43,14 @@ Built:
   JSON, stdin or named diagrams in the current directory's `.plz/diagrams.db`.
   Use new, use, list, show, add and connect for incremental editing. See README.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
-- Tauri 2 desktop app that opens a minimal window.
+- Tauri 2 desktop app: opens a spec with a native picker, shows the Rust SVG with pan, zoom
+  and part details, lists issues with a retry, and exports SVG, PNG and PDF. Opening and
+  saving live in `plzdiagram_export::Document`, where `cargo test` covers them. The viewer
+  moves the SVG's viewBox and adds highlights only to its own copy, never to an export.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
-rules, drawing in the viewer, and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
-`electrical` and `math`; none is registered as an engine yet.
+rules, and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart` and `math`
+without an engine.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader and MCP placeholder were
 removed when the core moved to Rust.
@@ -74,10 +78,12 @@ crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
                    Exporter traits
 crates/domains/    Rust: built-in catalogs and validation, electrical/layout.rs and svg.rs,
                    shared SVG canvas, bin/schemas.rs (writes schemas/)
-crates/export/     Rust: export options, native encoders, file output and bin/render.rs
+crates/export/     Rust: export options, native encoders, file output, document.rs (open and
+                   save for the desktop app) and bin/render.rs
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
 python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py, workspace.py
-apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
+apps/desktop/      Tauri 2 app: src-tauri/ (Rust commands and dialogs), src/ (main.ts wires the
+                   window, viewer.ts the drawing, camera.ts the pan and zoom maths),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
 examples/          hello.json, electrical/meters.json, series-loop.json and parallel.json (+ .svg golden files)

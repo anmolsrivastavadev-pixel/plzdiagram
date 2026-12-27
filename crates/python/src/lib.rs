@@ -5,14 +5,8 @@ use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
 type Diagnostic = (&'static str, String, String, String);
 
 fn parse(data: &[u8]) -> PyResult<DiagramSpec> {
-    serde_json::from_slice(data).map_err(|error| {
-        let hint = if error.is_data() {
-            "Check the field names and value types against spec.schema.json."
-        } else {
-            "Correct the JSON syntax at the reported line and column."
-        };
-        PyValueError::new_err(format!("{error}. {hint}"))
-    })
+    DiagramSpec::parse(data)
+        .map_err(|issue| PyValueError::new_err(format!("{} {}", issue.message, issue.hint)))
 }
 
 #[pyfunction]

@@ -1,0 +1,492 @@
+:root {
+  color-scheme: light;
+  /* Plum and amber come from the logo. Pink marks selection and focus, nothing else. */
+  --plum: #1a0b3b;
+  --plum-soft: #35235f;
+  --muted: #625a75;
+  --line: #d9d4e4;
+  --desk: #e9e6f0;
+  --panel: #ffffff;
+  --pink: #d42a82;
+  --amber: #ffe3b3;
+  --radius: 6px;
+  --control: 32px;
+  font: 14px/1.45 system-ui, sans-serif;
+  color: var(--plum);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100vh;
+  overflow: hidden;
+  background: var(--desk);
+}
+
+body.busy {
+  cursor: progress;
+}
+
+h1,
+h2,
+h3 {
+  font-size: inherit;
+  font-weight: 600;
+}
+
+code {
+  font: 13px/1.45 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  height: var(--control);
+  padding: 0 14px;
+  border: 1px solid var(--plum);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--plum);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+button:hover:enabled {
+  background: var(--desk);
+}
+
+button:disabled {
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+}
+
+/* Header and footer */
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+header {
+  background: var(--plum);
+  color: #fff;
+}
+
+header button {
+  border-color: transparent;
+  background: var(--plum-soft);
+  color: #fff;
+}
+
+header button:hover:enabled {
+  background: #4a357e;
+}
+
+header :focus-visible {
+  outline-color: #ff8cc4;
+}
+
+h1 {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.segments {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.segments span {
+  margin-right: 8px;
+}
+
+.segments button {
+  border-radius: 2px;
+}
+
+.segments > :nth-child(1 of button) {
+  border-radius: var(--radius) 2px 2px var(--radius);
+}
+
+.segments button:last-child {
+  border-radius: 2px var(--radius) var(--radius) 2px;
+}
+
+footer {
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+footer:has(#status:empty):has(#zoom[hidden]) {
+  display: none;
+}
+
+.failed footer {
+  background: var(--amber);
+}
+
+#status {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#zoom button {
+  min-width: var(--control);
+  padding: 0 10px;
+  border-color: transparent;
+  background: var(--desk);
+}
+
+#zoom button:hover {
+  background: var(--line);
+}
+
+output {
+  width: 60px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Drawing */
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+#stage {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage:focus-visible {
+  outline-offset: -2px;
+}
+
+#stage.dragging {
+  cursor: grabbing;
+}
+
+#stage > svg {
+  display: block;
+}
+
+#stage [data-node] {
+  cursor: pointer;
+}
+
+#stage.dragging [data-node] {
+  cursor: inherit;
+}
+
+.halo {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+}
+
+[data-node]:hover > .halo {
+  stroke: var(--line);
+}
+
+.selected > .halo,
+.selected:hover > .halo {
+  fill: rgb(212 42 130 / 10%);
+  stroke: var(--pink);
+}
+
+/* Parts */
+
+#inspector {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: 280px;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+
+#inspector section {
+  min-height: 0;
+  overflow: auto;
+}
+
+#inspector h2 {
+  padding: 12px 16px 8px;
+}
+
+#count {
+  margin-left: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+#parts {
+  padding: 0 8px 8px;
+}
+
+#parts button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0 8px;
+  scroll-margin: 8px;
+  border-color: transparent;
+  background: none;
+  font-weight: 400;
+}
+
+#parts button:hover {
+  background: var(--desk);
+}
+
+#parts button[aria-pressed="true"] {
+  border-color: var(--pink);
+  background: rgb(212 42 130 / 8%);
+}
+
+#parts button:focus-visible {
+  outline-offset: -2px;
+}
+
+#parts code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#parts span {
+  color: var(--muted);
+}
+
+#details {
+  max-height: 45vh;
+  border-top: 1px solid var(--line);
+}
+
+#details > p {
+  padding: 16px;
+  color: var(--muted);
+}
+
+#details h2 {
+  overflow-wrap: anywhere;
+}
+
+#details h2 code {
+  font-size: 16px;
+}
+
+dl {
+  display: grid;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+
+/* A value sits beside its name, or below when the pair is too long. */
+dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  overflow-wrap: anywhere;
+}
+
+dt code {
+  overflow-wrap: anywhere;
+}
+
+/* Problems */
+
+#problems {
+  grid-column: 1 / -1;
+  overflow: auto;
+  padding: 32px 24px;
+}
+
+.report {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.report h2 {
+  margin-bottom: 4px;
+  font-size: 22px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+#issues {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+#issues li {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  color: var(--muted);
+}
+
+.where .path {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--amber);
+  color: var(--plum);
+}
+
+#problems,
+#details,
+#status {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions button:first-child {
+  background: var(--plum);
+  color: #fff;
+}
+
+.actions button:first-child:hover {
+  background: var(--plum-soft);
+}
+
+/* Welcome: a loop of wire with a battery on the left and the button as its resistor. */
+
+#welcome {
+  display: grid;
+  grid-column: 1 / -1;
+  place-items: center;
+  padding: 40px 32px;
+}
+
+.loop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(420px, 100%);
+  height: 220px;
+  border: 2px solid var(--plum);
+  border-radius: 2px;
+}
+
+.loop button {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  height: 44px;
+  padding: 0 28px;
+  border-width: 2px;
+  border-radius: 0;
+  font-size: 16px;
+  transform: translate(-50%, -50%);
+}
+
+.loop p {
+  max-width: 260px;
+  text-align: center;
+}
+
+.battery {
+  position: absolute;
+  top: 50%;
+  left: -1px;
+  width: 36px;
+  height: 18px;
+  background: linear-gradient(var(--desk), var(--desk)) center / 6px 16px no-repeat;
+  fill: var(--plum);
+  transform: translate(-50%, -50%);
+}
+
+@media (max-width: 680px) {
+  main:has(#stage:not([hidden])) {
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+
+  #inspector {
+    grid-template: min(200px, 38vh) / minmax(0, 1fr) minmax(0, 1.2fr);
+    width: auto;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  #details {
+    max-height: none;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  header {
+    flex-wrap: wrap;
+  }
+
+  h1 {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  header .segments {
+    margin-left: auto;
+  }
+}

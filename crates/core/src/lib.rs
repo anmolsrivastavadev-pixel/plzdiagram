@@ -28,6 +28,15 @@ impl ExportFormat {
     pub fn infer(path: &std::path::Path) -> Option<Self> {
         path.extension()?.to_str()?.parse().ok()
     }
+
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Svg => "svg",
+            Self::Png => "png",
+            Self::LayoutJson => "layout.json",
+            Self::Pdf => "pdf",
+        }
+    }
 }
 
 impl std::str::FromStr for ExportFormat {
