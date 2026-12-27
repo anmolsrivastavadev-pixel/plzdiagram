@@ -64,7 +64,8 @@ fn resolve_layout(source: &str) -> Result<ResolvedLayout, CommandError> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SpecFile {
-    path: String,
+    // Absent for a layout export, so Save cannot overwrite it with a spec.
+    path: Option<String>,
     source: String,
 }
 
@@ -215,8 +216,20 @@ fn read_spec_path(path: PathBuf) -> Result<SpecFile, CommandError> {
             format!("Cannot read {}: {error}.", path.display()),
         )
     })?;
+    if let Ok(layout) = serde_json::from_str::<ResolvedLayout>(&source) {
+        let spec = serde_json::to_string_pretty(&layout.spec).map_err(|error| {
+            command_error(
+                "open_failed",
+                format!("Cannot read the diagram in {}: {error}.", path.display()),
+            )
+        })?;
+        return Ok(SpecFile {
+            path: None,
+            source: format!("{spec}\n"),
+        });
+    }
     Ok(SpecFile {
-        path: path.display().to_string(),
+        path: Some(path.display().to_string()),
         source,
     })
 }
@@ -532,8 +545,7 @@ mod tests {
     use super::*;
     use plzdiagram_core::Exporter;
 
-    #[test]
-    fn open_spec_path_reads_a_json_file() {
+    fn open_contents(contents: &[u8]) -> (String, SpecFile) {
         let path = std::env::temp_dir().join(format!(
             "plzdiagram-open-test-{}-{}.json",
             std::process::id(),
@@ -542,11 +554,40 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        std::fs::write(&path, "{\"domain\":\"electrical\"}").unwrap();
+        std::fs::write(&path, contents).unwrap();
         let opened = open_spec_path(path.display().to_string()).unwrap();
-        assert_eq!(opened.source, "{\"domain\":\"electrical\"}");
-        assert_eq!(opened.path, path.display().to_string());
+        let path_text = path.display().to_string();
         std::fs::remove_file(path).unwrap();
+        (path_text, opened)
+    }
+
+    #[test]
+    fn open_spec_path_returns_other_files_unchanged_and_linked() {
+        for contents in [
+            list_examples()[0].source,
+            "{\"domain\":\"electrical\"}",
+            "{",
+            "{\"name\":\"unrelated\"}",
+            "{\"version\":\"0.1-draft\",\"spec\":{}}",
+        ] {
+            let (path, opened) = open_contents(contents.as_bytes());
+            assert_eq!(opened.source, contents);
+            assert_eq!(opened.path, Some(path));
+        }
+    }
+
+    #[test]
+    fn layout_exports_open_as_their_unlinked_spec() {
+        // The examples cover both electrical circuits and a flowchart.
+        for example in list_examples() {
+            let layout = resolve_layout(example.source).unwrap();
+            let (_, opened) = open_contents(&serde_json::to_vec_pretty(&layout).unwrap());
+            assert_eq!(opened.path, None);
+            assert_eq!(
+                serde_json::to_value(parse_spec(&opened.source).unwrap()).unwrap(),
+                serde_json::to_value(parse_spec(example.source).unwrap()).unwrap()
+            );
+        }
     }
 
     #[test]
