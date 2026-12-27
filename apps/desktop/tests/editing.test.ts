@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   addFlowchartNode,
+  addPartIfDrawable,
   adjacentNodeId,
   adjacentWireIndex,
   circuitSummaryText,
@@ -609,6 +610,50 @@ test("readAfterReplacement reads only after unsaved work is resolved", async () 
   assert.equal(await readAfterReplacement(saveThenContinue, async () => file), "saved from the prompt");
   const cancel = async () => false;
   assert.equal(await readAfterReplacement(cancel, () => assert.fail("read after Cancel")), undefined);
+});
+
+// Stands in for the Rust layout: each source lists the issue code it fails with.
+const layoutFailing = (failures: Record<string, string>) => async (source: string) => {
+  const code = failures[source];
+  if (code) throw { issues: [{ code, path: "/nodes/0", message: `${source}: ${code}`, hint: "" }] };
+};
+
+async function addPartOutcome(
+  resolve: (source: string) => Promise<unknown>,
+  current: () => readonly [string, string] = () => ["old", "R5"],
+) {
+  const outcome: string[] = [];
+  await addPartIfDrawable(current, "new", resolve, () => outcome.push("added"), (reason) => outcome.push(reason));
+  return outcome;
+}
+
+test("addPartIfDrawable refuses only when a drawable circuit would become undrawable", async () => {
+  const check = (failures: Record<string, string>) => addPartOutcome(layoutFailing(failures));
+  assert.deepEqual(await check({ new: "unsupported_topology" }), ["new: unsupported_topology"]);
+  assert.deepEqual(await check({}), ["added"]);
+  assert.deepEqual(await check({ new: "overload" }), ["added"]);
+  assert.deepEqual(await check({ old: "unsupported_topology", new: "unsupported_topology" }), ["added"]);
+  assert.deepEqual(await addPartOutcome(() => Promise.reject("backend unavailable")), ["added"]);
+});
+
+test("addPartIfDrawable drops an edit that went stale during the check", async () => {
+  for (const change of [["typed", "R5"], ["old", "R1"]] as const) {
+    let state: readonly [string, string] = ["old", "R5"];
+    const resolve = async () => {
+      state = change;
+    };
+    assert.deepEqual(await addPartOutcome(resolve, () => state), []);
+  }
+  // A double click starts two checks; only the first to finish may add its part.
+  let source = "old";
+  let added = 0;
+  const click = () =>
+    addPartIfDrawable(() => [source, "R5"], "new", layoutFailing({}), () => {
+      source = "new";
+      added += 1;
+    }, () => assert.fail("refused"));
+  await Promise.all([click(), click()]);
+  assert.equal(added, 1);
 });
 
 test("circuitSummaryText describes the solved circuit in plain text", () => {
