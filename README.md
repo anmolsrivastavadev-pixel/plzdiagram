@@ -298,6 +298,11 @@ start a fresh flowchart. Choose a type and **Add node** to create a node even
 in an empty chart. Deleting a node also removes its incoming and outgoing
 transitions. **Undo** restores them together.
 
+**Save** keeps an editable copy of the diagram. **Export > Layout** writes
+layout data instead: the diagram plus positions and wire routes. Opening or
+dropping a layout export loads the diagram inside it as a new, unsaved document,
+so the first **Save** asks for a filename and the export is left alone.
+
 Select a flowchart node, choose a destination in the inspector, enter an optional
 label and click **Add transition**. Click an arrow or its label to edit either
 endpoint, change the label or delete that transition. **W** and **Shift+W** cycle
