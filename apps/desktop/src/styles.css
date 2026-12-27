@@ -630,8 +630,7 @@ p {
   box-shadow: var(--shadow);
   color: var(--accent);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 

@@ -25,6 +25,7 @@ import {
 } from "./backend";
 import {
   addFlowchartNode,
+  addPartIfDrawable,
   adjacentNodeId,
   adjacentWireIndex,
   circuitSummaryText,
@@ -1506,9 +1507,21 @@ function insertPart() {
     setStatus(`Cannot insert ${insertMode.value} here`, "error");
     return;
   }
-  selectedNode = result.id;
-  autoFit = true;
-  replaceDocument(result.spec);
+  addCircuitPart(result);
+}
+
+function addCircuitPart({ spec, id }: { spec: DiagramSpec; id: string }) {
+  void addPartIfDrawable(
+    () => [editor.value, selectedNode],
+    JSON.stringify(spec),
+    resolveLayout,
+    () => {
+      selectedNode = id;
+      autoFit = true;
+      replaceDocument(spec);
+    },
+    (reason) => showToast(`New ${findNode(spec, id)?.type} ${id} was not added. ${reason}`, 9000),
+  );
 }
 
 function duplicateSelectedPart() {
@@ -1518,9 +1531,7 @@ function duplicateSelectedPart() {
     setStatus("Cannot duplicate this part in parallel", "error");
     return;
   }
-  selectedNode = result.id;
-  autoFit = true;
-  replaceDocument(result.spec);
+  addCircuitPart(result);
 }
 
 function rotateSelectedPart() {
@@ -1629,13 +1640,13 @@ function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
   replaceDocument(updateNodeDetails(latestSpec, selectedNode, label, props));
 }
 
-function showToast(message: string) {
+function showToast(message: string, duration = 4500) {
   toast.textContent = message;
   toast.hidden = false;
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
     toast.hidden = true;
-  }, 4500);
+  }, duration);
 }
 
 async function exportDocument(kind: "svg" | "png" | "pdf" | "layout") {

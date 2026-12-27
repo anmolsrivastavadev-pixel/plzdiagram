@@ -82,6 +82,31 @@ export async function saveSnapshot(
   return path ? { path, source } : undefined;
 }
 
+// Asks Rust whether adding a part would stop a drawable circuit from being drawn. Only a layout
+// limit refuses; any other failure lets the edit through for the preview to report.
+// Neither callback runs if `current` changed meanwhile. The callback runs in the same step as that
+// comparison, so a second click cannot add the part twice.
+export async function addPartIfDrawable(
+  current: () => readonly [source: string, selected: string | undefined],
+  proposed: string,
+  resolve: (source: string) => Promise<unknown>,
+  add: () => void,
+  refuse: (reason: string) => void,
+): Promise<void> {
+  const [source, selected] = current();
+  const issues = (text: string) =>
+    resolve(text).then(
+      () => undefined,
+      (error: unknown) => (error as { issues?: Issue[] } | null)?.issues ?? [],
+    );
+  const limit = (await issues(proposed))?.find((issue) => issue.code === "unsupported_topology");
+  const reason = limit && !(await issues(source)) ? limit.message : undefined;
+  const [sourceNow, selectedNow] = current();
+  if (source !== sourceNow || selected !== selectedNow) return;
+  if (reason) refuse(reason);
+  else add();
+}
+
 export function circuitSummaryText(
   spec: DiagramSpec,
   point: OperatingPointValues,

@@ -654,7 +654,10 @@ pub(super) fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Network, V
                 let source = &spec.nodes[battery].id;
                 issues.push(unsupported(
                     format!("/nodes/{i}"),
-                    format!("Ground '{}' is off the return net.", node.id),
+                    format!(
+                        "Ground '{}' is off the return net; the layout draws ground only on the net wired to '{source}.negative'.",
+                        node.id
+                    ),
                     &format!(
                         "Connect '{}.gnd' to '{source}.negative' or another pin on that net.",
                         node.id
