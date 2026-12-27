@@ -1,4 +1,4 @@
-//! Idealized DC operating-point checks for one-battery series-parallel circuits.
+//! Idealized DC operating-point checks for one-battery circuits.
 //!
 //! These are nominal textbook calculations, not a SPICE simulation. Unknown or
 //! nonlinear parts only skip the exact checks; explicitly supplied ratings are
@@ -10,7 +10,7 @@ use plzdiagram_core::{DiagramSpec, Issue, Node};
 
 use super::{
     engineering_text, issue,
-    layout::{Circuit, Tree, connect, reduce},
+    layout::{Bridge, Circuit, Network, Pin, Tree, connect, reduce},
 };
 
 const EPSILON: f64 = 1e-9;
@@ -93,6 +93,23 @@ struct Analysis {
     battery: Option<PartState>,
 }
 
+impl Analysis {
+    fn with_source(circuit: &Circuit, battery: usize, voltage: f64, current: f64) -> Self {
+        Self {
+            voltages: BTreeMap::from([
+                (circuit.net((battery, 0)), voltage),
+                (circuit.net((battery, 1)), 0.0),
+            ]),
+            battery: Some(PartState {
+                voltage,
+                current: Some(-current),
+                entry: 0,
+            }),
+            ..Self::default()
+        }
+    }
+}
+
 enum OperatingPoint {
     Incomplete,
     Short {
@@ -157,10 +174,12 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
     let Ok(circuit) = connect(spec) else {
         return OperatingPoint::Incomplete;
     };
-    let Ok(tree) = reduce(spec, &circuit) else {
+    let Ok(network) = reduce(spec, &circuit) else {
         return OperatingPoint::Incomplete;
     };
-    check_diode_protection(spec, &tree, issues);
+    if let Network::SeriesParallel(tree) = &network {
+        check_diode_protection(spec, tree, issues);
+    }
 
     let batteries: Vec<_> = spec
         .nodes
@@ -177,19 +196,18 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
     if source_voltage <= 0.0 {
         return OperatingPoint::Incomplete;
     }
+    let internal = number(&spec.nodes[battery], "internal_resistance_ohm").unwrap_or(0.0);
+    let tree = match network {
+        Network::SeriesParallel(tree) => tree,
+        Network::Wheatstone(bridge) => {
+            return solve_bridge(spec, circuit, bridge, battery, source_voltage, internal)
+                .unwrap_or(OperatingPoint::Incomplete);
+        }
+    };
     let load_resistance = match load(&tree, spec) {
         Load::Ohms(resistance) => resistance,
         Load::Open => {
-            let mut analysis = Analysis::default();
-            analysis
-                .voltages
-                .insert(circuit.net((battery, 0)), source_voltage);
-            analysis.voltages.insert(circuit.net((battery, 1)), 0.0);
-            analysis.battery = Some(PartState {
-                voltage: source_voltage,
-                current: Some(0.0),
-                entry: 0,
-            });
+            let mut analysis = Analysis::with_source(&circuit, battery, source_voltage, 0.0);
             assign_open(&tree, spec, &circuit, source_voltage, 0.0, &mut analysis);
             return OperatingPoint::Complete {
                 analysis,
@@ -203,23 +221,13 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
         return OperatingPoint::Short { battery };
     }
 
-    let internal = number(&spec.nodes[battery], "internal_resistance_ohm").unwrap_or(0.0);
     let total = load_resistance + internal;
     if total <= EPSILON {
         return OperatingPoint::Incomplete;
     }
     let current = source_voltage / total;
     let terminal_voltage = current * load_resistance;
-    let mut analysis = Analysis::default();
-    analysis
-        .voltages
-        .insert(circuit.net((battery, 0)), terminal_voltage);
-    analysis.voltages.insert(circuit.net((battery, 1)), 0.0);
-    analysis.battery = Some(PartState {
-        voltage: terminal_voltage,
-        current: Some(-current),
-        entry: 0,
-    });
+    let mut analysis = Analysis::with_source(&circuit, battery, terminal_voltage, current);
     assign(
         &tree,
         spec,
@@ -234,6 +242,81 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
         circuit,
         load_resistance: Some(load_resistance),
     }
+}
+
+fn solve_bridge(
+    spec: &DiagramSpec,
+    circuit: Circuit,
+    bridge: Bridge,
+    battery: usize,
+    source_voltage: f64,
+    internal: f64,
+) -> Option<OperatingPoint> {
+    let ohms = |(i, _): Pin| number(&spec.nodes[i], "resistance_ohm").filter(|&r| r > 0.0);
+    let [a, b] = bridge.left;
+    let [c, d] = bridge.right;
+    let (ra, rb, rc, rd, rx) = (ohms(a)?, ohms(b)?, ohms(c)?, ohms(d)?, ohms(bridge.cross)?);
+
+    // Each divider is a Thévenin source at its midpoint. Solve per volt
+    // across the rails first so the battery's internal resistance is included.
+    let (left_sum, right_sum) = (ra + rb, rc + rd);
+    let (left, right) = (rb / left_sum, rd / right_sum);
+    // Evaluate left - right as a difference of normalised cross products.
+    // This keeps small imbalances near either rail and suppresses roundoff
+    // that would otherwise draw a current arrow on a balanced bridge.
+    let (p, q) = (left * (rc / right_sum), right * (ra / left_sum));
+    let delta = if (p - q).abs() <= 4.0 * f64::EPSILON * p.max(q) {
+        0.0
+    } else {
+        p - q
+    };
+    let path = rx + ra * left + rc * right;
+    let across = delta / path;
+    let load = 1.0 / (1.0 / left_sum + 1.0 / right_sum + delta * across);
+    if ![left_sum, right_sum, path, load + internal]
+        .into_iter()
+        .all(f64::is_finite)
+        || load <= 0.0
+    {
+        return None;
+    }
+    let supply = source_voltage / (load + internal);
+    let voltage = load * supply;
+    let cross = across * voltage;
+    let left_current = voltage / left_sum;
+    let right_current = voltage / right_sum;
+    let mut analysis = Analysis::with_source(&circuit, battery, voltage, supply);
+    // Current leaving the left midpoint is injected at the right one.
+    for ((index, entry), resistance, current) in [
+        (a, ra, left_current + left * cross),
+        (b, rb, left_current - ra / left_sum * cross),
+        (c, rc, right_current - right * cross),
+        (d, rd, right_current + rc / right_sum * cross),
+        (bridge.cross, rx, cross),
+    ] {
+        let drop = current * resistance;
+        if !drop.is_finite() {
+            return None;
+        }
+        analysis.parts.insert(
+            index,
+            PartState {
+                voltage: drop,
+                current: Some(current),
+                entry,
+            },
+        );
+    }
+    for pin in [b, d] {
+        analysis
+            .voltages
+            .insert(circuit.net(pin), analysis.parts.get(&pin.0)?.voltage);
+    }
+    Some(OperatingPoint::Complete {
+        analysis,
+        circuit,
+        load_resistance: Some(load),
+    })
 }
 
 fn has_unknown_part(tree: &Tree, spec: &DiagramSpec) -> bool {

@@ -122,10 +122,7 @@ fn circuits_that_are_not_one_series_loop_are_rejected() {
         let first = (issues[0].code, issues[0].path.as_str());
         assert_eq!(first, ("unsupported_topology", path), "{issues:#?}");
         assert!(issues.iter().all(|i| i.code == "unsupported_topology"));
-        assert!(issues.iter().all(|i| {
-            i.hint
-                .contains("Only series-parallel circuits are supported")
-        }));
+        assert!(issues.iter().all(|i| i.hint.contains("series-parallel")));
     }
 }
 

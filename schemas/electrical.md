@@ -60,10 +60,15 @@ The CLI reports `not_parallel` at `/nodes/4/props/across`. Move
 ## Nominal DC checks
 
 After meter wiring, Rust solves the nominal DC steady state of a single-battery
-series-parallel circuit when enough values are present. Ideal wires have no
-resistance. A closed switch and an ideal inductor have none either, an open
-switch or capacitor is an open circuit, meters use their stated internal or
-input resistance, and a lamp can use `resistance_ohm` or the resistance implied
+series-parallel circuit when enough values are present. It also solves a
+[Wheatstone bridge](../examples/electrical/wheatstone-bridge.json) with a positive
+battery voltage and five positive resistances, including the effect of battery
+internal resistance. Missing or zero resistor values still allow the bridge
+to render without nominal readings.
+
+Ideal wires, closed switches and ideal inductors have zero resistance. Open
+switches and capacitors act as open circuits. Meters use their stated internal
+or input resistance. A lamp can use `resistance_ohm` or the resistance implied
 by `voltage_v` and `power_w`. In an open branch, zero current still fixes the
 voltage of regions connected to the branch terminals through resistive parts;
 genuinely floating regions are skipped. Unknown parts, nonlinear diodes,

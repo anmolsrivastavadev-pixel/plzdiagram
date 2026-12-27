@@ -328,6 +328,38 @@ fn captions_are_optional_escaped_and_inside_the_canvas() {
 }
 
 #[test]
+fn bridge_readings_use_compact_engineering_units() {
+    use plzdiagram_domains::electrical::svg::{DrawingOptions, draw_with_options};
+    use plzdiagram_domains::svg::Canvas;
+    let mut spec: plzdiagram_core::DiagramSpec = serde_json::from_str(include_str!(
+        "../../../examples/electrical/wheatstone-bridge.json"
+    ))
+    .unwrap();
+    let render = |spec: &plzdiagram_core::DiagramSpec| {
+        draw_with_options(
+            &layout(spec).unwrap(),
+            &Canvas::default(),
+            0.,
+            DrawingOptions {
+                show_measurements: true,
+                large_text: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    let balanced = render(&spec);
+    assert!(balanced.contains("0 V · 0 A"));
+    assert_eq!(balanced.matches("3 V · 3 mA").count(), 4);
+    spec.nodes[2]
+        .props
+        .insert("resistance_ohm".into(), 2000.into());
+    let unbalanced = render(&spec);
+    assert!(unbalanced.contains("287 mV · 611 µA"));
+    assert!(unbalanced.contains("3.31 V · 3.31 mA"));
+}
+
+#[test]
 fn nominal_measurements_and_current_arrows_are_optional() {
     use plzdiagram_domains::{
         electrical::svg::{DrawingOptions, draw_with_options},

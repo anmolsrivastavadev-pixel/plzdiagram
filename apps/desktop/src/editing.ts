@@ -168,8 +168,8 @@ export function outwardTextPlacement(
   const across = point[0] - centerX;
   const down = point[1] - centerY;
   if (Math.abs(across) > Math.abs(down)) {
-    const side = across >= 0 ? 1 : -1;
-    return { x: point[0] + side * 5, y: point[1] + 3, anchor: side > 0 ? "start" : "end" };
+    // Keep pin names below the wire, clear of the current arrow and the value above it.
+    return { x: point[0], y: point[1] + 11, anchor: "middle" };
   }
   return { x: point[0] - 4, y: point[1] + 2, anchor: "end" };
 }

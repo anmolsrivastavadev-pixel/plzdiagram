@@ -654,9 +654,13 @@ test("circuitSummaryText describes the solved circuit in plain text", () => {
   );
 });
 
-test("outwardTextPlacement places pin labels outside a part", () => {
-  assert.deepEqual(outwardTextPlacement([0, 5], [0, 0], [20, 10]), { x: -5, y: 8, anchor: "end" });
-  assert.deepEqual(outwardTextPlacement([20, 5], [0, 0], [20, 10]), { x: 25, y: 8, anchor: "start" });
+test("horizontal pin labels sit below the bridge wire and current arrow", () => {
+  for (const x of [180, 220]) {
+    assert.deepEqual(outwardTextPlacement([x, 120], [180, 110], [220, 130]), { x, y: 131, anchor: "middle" });
+  }
+});
+
+test("vertical pin labels sit beside the wire", () => {
   assert.deepEqual(outwardTextPlacement([10, 0], [0, 0], [20, 20]), { x: 6, y: 2, anchor: "end" });
   assert.deepEqual(outwardTextPlacement([10, 20], [0, 0], [20, 20]), { x: 6, y: 22, anchor: "end" });
 });

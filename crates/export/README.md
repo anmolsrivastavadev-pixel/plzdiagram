@@ -11,7 +11,8 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 cargo run --bin render -- examples/electrical/series-loop.json out.bin --format png --scale 2 --background '#eef6ff'
 ```
 
-The CLI reads an input spec and resolves an electrical series-parallel circuit or flowchart once.
+The CLI reads an input spec and resolves a series-parallel circuit, five-resistor
+Wheatstone bridge or flowchart once.
 The library accepts a borrowed `ResolvedLayout` directly.
 
 ```rust

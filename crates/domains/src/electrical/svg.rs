@@ -416,6 +416,25 @@ fn potential_color(voltage: f64, highest: f64) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
+/// Match the inspector's three significant digits for paired readings.
+/// Full precision on both values can run across the neighbouring wire.
+fn reading(value: f64, unit: &str) -> String {
+    if value == 0.0 {
+        return format!("0 {unit}");
+    }
+    let Some((n, prefix)) = super::scaled_value(value) else {
+        return format!("{value:.2e} {unit}");
+    };
+    let factor = match n.abs() {
+        v if v >= 1000. => return format!("{value:.2e} {unit}"),
+        v if v >= 100. => 1.,
+        v if v >= 10. => 10.,
+        _ => 100.,
+    };
+    let rounded = (n * factor).round() / factor;
+    format!("{rounded} {prefix}{unit}")
+}
+
 fn measurement_summary(
     node: &plzdiagram_core::Node,
     voltage_v: Option<f64>,
@@ -424,8 +443,8 @@ fn measurement_summary(
     let kind = node.kind.as_str();
     if kind == "battery" {
         return [
-            voltage_v.map(|v| engineering_text(v, "V")),
-            current_a.map(|a| engineering_text(a.abs(), "A")),
+            voltage_v.map(|v| reading(v, "V")),
+            current_a.map(|a| reading(a.abs(), "A")),
         ]
         .into_iter()
         .flatten()
@@ -461,8 +480,8 @@ fn measurement_summary(
         return String::new();
     }
     [
-        voltage_v.map(|v| engineering_text(v, "V")),
-        current_a.map(|a| engineering_text(a, "A")),
+        voltage_v.map(|v| reading(v, "V")),
+        current_a.map(|a| reading(a, "A")),
     ]
     .into_iter()
     .flatten()

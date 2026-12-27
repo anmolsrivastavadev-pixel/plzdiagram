@@ -1,6 +1,6 @@
 //! Extend the return net below the circuit without adding synthetic spec edges.
 use super::{
-    Circuit, DiagramSpec, GRID, HALF_SHORT, Issue, Placement, Point, Scene, Tree, column_width,
+    Circuit, DiagramSpec, GRID, HALF_SHORT, Issue, Network, Placement, Point, Scene, column_width,
     place, unsupported,
 };
 use std::collections::BTreeMap;
@@ -8,11 +8,11 @@ use std::collections::BTreeMap;
 pub(super) fn place_with_references(
     spec: &DiagramSpec,
     mut circuit: Circuit,
-    tree: &Tree,
+    network: &Network,
 ) -> Result<Scene<Point>, Issue> {
     let is_ground = |index: usize| spec.nodes[index].kind == "ground";
     if !spec.nodes.iter().any(|node| node.kind == "ground") {
-        return place(spec, &circuit, tree);
+        return place(spec, &circuit, network);
     }
 
     // Reduction checked that these taps are on the battery's return net.
@@ -30,7 +30,7 @@ pub(super) fn place_with_references(
             }
         }
     }
-    let mut scene = place(spec, &circuit, tree)?;
+    let mut scene = place(spec, &circuit, network)?;
     let bottom = scene
         .routes
         .iter()

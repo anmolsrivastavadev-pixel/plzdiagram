@@ -36,8 +36,8 @@ duplicate node IDs, missing node references, electrical pins, properties,
 meter wiring, nominal DC circuit checks, and flowchart node types, properties
 and transition rules. Nominal physics problems are diagnostics: a structurally
 valid circuit still lays out and renders while they are shown.
-The Rust core can lay out electrical series-parallel circuits and layered
-flowcharts, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz`
+The Rust core lays out series-parallel circuits, five-resistor Wheatstone bridges
+and layered flowcharts. It exports SVG, PNG, vector PDF and resolved layout JSON. The `plz`
 CLI saves named diagrams and supports all four formats through the same Rust code. The desktop
 app renders electrical circuits and flowcharts with a JSON editor, examples,
 diagnostics, pan/zoom, autosave, native file actions and SVG/PNG/PDF/layout
@@ -92,6 +92,7 @@ cargo run --bin render -- examples/flowchart/review-loop.json flowchart.svg
 | Parallel LEDs | [JSON](examples/electrical/parallel.json) | [SVG](examples/electrical/parallel.svg) |
 | Parallel resistors | [JSON](examples/electrical/parallel-resistors.json) | [SVG](examples/electrical/parallel-resistors.svg) |
 | Voltage divider | [JSON](examples/electrical/voltage-divider.json) | [SVG](examples/electrical/voltage-divider.svg) |
+| Wheatstone bridge | [JSON](examples/electrical/wheatstone-bridge.json) | [SVG](examples/electrical/wheatstone-bridge.svg) |
 | Loaded battery | [JSON](examples/electrical/loaded-battery.json) | [SVG](examples/electrical/loaded-battery.svg) |
 | RC circuit | [JSON](examples/electrical/rc.json) | [SVG](examples/electrical/rc.svg) |
 | Ammeter and voltmeter | [JSON](examples/electrical/meters.json) | [SVG](examples/electrical/meters.svg) |
@@ -117,7 +118,8 @@ limits and generated examples.
 For multiple batteries, the first battery in node order anchors the left side.
 Grounding a battery’s negative pin selects it as the reference instead.
 Additional batteries can sit in series or in parallel. Their pin connections
-set their orientation. The renderer does not simulate current or voltage.
+set their orientation. The [Wheatstone bridge](docs/layout.md#draw-a-wheatstone-bridge)
+uses one battery and five resistors.
 
 ### Python library and CLI
 
@@ -290,10 +292,16 @@ npm run tauri -- build --debug --no-bundle -- --locked
 ```
 
 Use `npm run tauri -- dev` for a local development window. The app uses the
-Rust domain layouts and SVG renderers directly; the TypeScript shell handles
-editing, diagnostics, pan/zoom and inspection. Flowcharts use the same JSON,
-diagnostic, file and export workflow as circuits, with inspector editing for
-node type, ID and label. Open the review-loop example and choose **New** to
+Rust domain layouts and SVG renderers directly. The TypeScript shell handles
+editing, diagnostics, pan/zoom and inspection.
+
+Open **Wheatstone bridge** and select R5. Both pins are at 3 V, so its current
+is zero. Change R2 to 2000 Ω in the inspector to unbalance the bridge. With
+**Values** enabled, R5 now shows about 287 mV and 611 µA.
+
+Flowcharts use the same JSON, diagnostic, file and export workflow as circuits.
+The inspector lets you edit node type, ID and label.
+Open the review-loop example and choose **New** to
 start a fresh flowchart. Choose a type and **Add node** to create a node even
 in an empty chart. Deleting a node also removes its incoming and outgoing
 transitions. **Undo** restores them together.

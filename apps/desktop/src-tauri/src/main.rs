@@ -473,6 +473,11 @@ fn list_examples() -> Vec<Example> {
             source: include_str!("../../../../examples/electrical/parallel-resistors.json"),
         },
         Example {
+            id: "wheatstone-bridge",
+            title: "Wheatstone bridge",
+            source: include_str!("../../../../examples/electrical/wheatstone-bridge.json"),
+        },
+        Example {
             id: "loaded-battery",
             title: "Loaded battery",
             source: include_str!("../../../../examples/electrical/loaded-battery.json"),

@@ -5,7 +5,14 @@ use std::{env, fs, path::Path};
 #[test]
 fn milestone_examples_match_their_svgs() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/electrical");
-    for name in ["series-loop", "parallel", "voltage-divider", "rc", "meters"] {
+    for name in [
+        "series-loop",
+        "parallel",
+        "voltage-divider",
+        "rc",
+        "meters",
+        "wheatstone-bridge",
+    ] {
         let input = fs::read(root.join(format!("{name}.json"))).unwrap();
         let spec = serde_json::from_slice(&input).unwrap();
         let scene = layout(&spec).unwrap_or_else(|issues| panic!("{name}: {issues:?}"));
