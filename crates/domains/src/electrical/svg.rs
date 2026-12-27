@@ -202,7 +202,7 @@ fn voltage_legend(
     voltages.sort_unstable_by(f64::total_cmp);
     let mut entries: Vec<_> = voltages
         .into_iter()
-        .map(|v| (engineering_text(v, "V"), potential_color(v, highest)))
+        .map(|v| (reading(v, "V"), potential_color(v, highest)))
         .collect();
     entries.dedup_by(|a, b| a.0 == b.0);
 

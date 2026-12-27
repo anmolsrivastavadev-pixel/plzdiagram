@@ -578,17 +578,18 @@ fn wire_legend_shows_a_rounding_remainder_as_zero() {
     // 5 V less the two drops leaves -4.4e-16 V in floating point.
     let image = with_values(&series(5, &[10, 33]), false);
     let readings: Vec<_> = legend(&image).into_iter().map(|e| e.reading).collect();
-    assert_eq!(readings, ["0 V", "3.837209 V", "5 V"]);
+    assert_eq!(readings, ["0 V", "3.84 V", "5 V"]);
 }
 
 #[test]
 fn wire_legend_wraps_into_even_centred_rows_inside_the_drawing() {
+    let ohms = [100, 220, 470, 330, 150, 680, 120].repeat(2);
     for large_text in [false, true] {
-        let image = with_values(&series(5, &[100, 220, 470, 330, 150, 680, 120]), large_text);
+        let image = with_values(&series(5, &ohms), large_text);
         let entries = legend(&image);
-        assert_eq!(entries.len(), 8);
+        assert_eq!(entries.len(), 15);
         let rows: Vec<_> = entries.chunk_by(|a, b| a.y == b.y).collect();
-        assert_eq!(rows.iter().map(|r| r.len()).collect::<Vec<_>>(), [4, 4]);
+        assert_eq!(rows.iter().map(|r| r.len()).collect::<Vec<_>>(), [8, 7]);
         let view: Vec<f64> = attribute(&image, "viewBox")
             .split(' ')
             .map(|v| v.parse().unwrap())

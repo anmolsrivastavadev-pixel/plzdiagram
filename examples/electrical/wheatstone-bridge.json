@@ -1,6 +1,6 @@
 {
   "domain": "electrical",
-  "title": "Balanced Wheatstone bridge",
+  "title": "Wheatstone bridge",
   "nodes": [
     {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
     {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 1000}},

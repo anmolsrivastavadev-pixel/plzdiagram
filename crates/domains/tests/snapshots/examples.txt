@@ -26,5 +26,6 @@ electrical/symbols/led.json 5e3be48774e82485 aefe41568e30205f
 electrical/symbols/switch.json 7025762e23267eb4 75d8e8ec2379f1b1
 electrical/symbols/voltmeter.json 53eac8392abdd844 e63ad87ee7a843b5
 electrical/voltage-divider.json ea90048377982b13 ab974e978f91d85d
+electrical/wheatstone-bridge.json 7138dede9407a107 f0586eaa4aa6c08d
 flowchart/review-loop.json cda86ae41ea597d2 6e7bd33a944e2e3c
 hello.json 7cb33773850d34c0 b618331e9436acd2
