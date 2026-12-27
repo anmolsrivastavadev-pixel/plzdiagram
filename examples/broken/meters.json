@@ -4,7 +4,7 @@
   "nodes": [
     {"id": "B1", "type": "battery", "props": {"voltage_v": 9, "cells": 6}},
     {"id": "A1", "type": "ammeter", "props": {"mode": "dc", "range_a": 0.1}},
-    {"id": "R1", "type": "resistor", "label": "100 Ω", "props": {"resistance_ohm": 100}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 100}},
     {"id": "V1", "type": "voltmeter", "props": {"across": ["R1"], "range_v": 10}}
   ],
   "edges": [

@@ -22,13 +22,15 @@ Built:
   (`unknown_port`; skipped for an unknown type, which gets one `unknown_component`
   with a "Did you mean" hint). The electrical catalog defines pins and typed properties for the first 11 parts.
   Rust checks voltmeter paths, ammeter placement and nominal single-battery DC operating points
-  after pin validation. Exact checks cover linear series-parallel circuits only; diode safety
+  after pin validation. Exact checks cover linear series-parallel circuits and five-resistor
+  Wheatstone bridges with positive resistances. Diode safety
   rules reject missing or shared current limiters without solving nonlinear current.
-- Electrical series-parallel layout (`electrical::layout::layout`): pins joined by wires
-  form nets; parts reduce to a series/parallel tree between the battery's pins. A plain
+- Electrical layout (`electrical::layout::layout`): pins joined by wires
+  form nets. Parts reduce to a series/parallel tree or a Wheatstone bridge with
+  two upright resistor pairs and a horizontal resistor joining their midpoints. A plain
   series loop goes clockwise around a grid rectangle; parallel branches become a ladder
   of upright rungs between rails, nested blocks included. Right-angle wires, one route
-  per spec edge. Bridges, dead ends, separate loops, shorted parts or battery, dangling
+  per spec edge. Other bridges, dead ends, separate loops, shorted parts or battery, dangling
   pins return `unsupported_topology`. The first battery anchors the loop unless
   a different negative terminal is grounded. Other batteries keep their pin
   orientation as two-pin elements. Ground taps share the return rail. Nominal
@@ -63,7 +65,7 @@ Built:
   from the catalog and delete them together with their incident transitions.
   Select an arrow or its label to change or delete a transition. The inspector
   checks new and edited transitions with Rust before committing them.
-Planned, not built: non-series-parallel circuits (bridges), math domain layout and rules,
+Planned, not built: more general networks, math domain layout and rules,
 freeform visual editing. The `math` entry has no engine while its format is undecided.
 Electrical circuits is the first domain (team decision, 2026-12-12); flowchart is the second.
 The old Pydantic models, catalog loader and MCP placeholder were
@@ -100,7 +102,7 @@ apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
 examples/          hello.json, electrical/meters.json, series-loop.json, parallel.json, parallel-resistors.json and loaded-battery.json (+ .svg golden files)
-                   flowchart/review-loop.json (+ .svg golden file)
+                   electrical/wheatstone-bridge.json and flowchart/review-loop.json (+ .svg golden files)
                    broken/: five demo circuits with one mistake each + expected issues
 tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```

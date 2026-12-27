@@ -16,14 +16,24 @@ fn add_ground(spec: &mut DiagramSpec, id: &str, other: &str, reversed: bool) {
 }
 
 #[test]
-fn ground_taps_share_a_rail_below_both_series_and_ladder_loads() {
-    for json in [
-        include_str!("../../../examples/electrical/series-loop.json"),
-        include_str!("../../../examples/electrical/parallel.json"),
+fn ground_taps_share_a_rail_below_the_loads() {
+    for (json, return_pin) in [
+        (
+            include_str!("../../../examples/electrical/series-loop.json"),
+            "D1.cathode",
+        ),
+        (
+            include_str!("../../../examples/electrical/parallel.json"),
+            "D1.cathode",
+        ),
+        (
+            include_str!("../../../examples/electrical/wheatstone-bridge.json"),
+            "R4.b",
+        ),
     ] {
         let mut spec: DiagramSpec = serde_json::from_str(json).unwrap();
         add_ground(&mut spec, "G1", "B1.negative", false);
-        add_ground(&mut spec, "G2", "D1.cathode", true);
+        add_ground(&mut spec, "G2", return_pin, true);
         add_ground(&mut spec, "G3", "G2.gnd", false);
         let result = layout(&spec).unwrap();
         result.check_geometry().unwrap();

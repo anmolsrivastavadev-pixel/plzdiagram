@@ -168,8 +168,8 @@ export function outwardTextPlacement(
   const across = point[0] - centerX;
   const down = point[1] - centerY;
   if (Math.abs(across) > Math.abs(down)) {
-    const side = across >= 0 ? 1 : -1;
-    return { x: point[0] + side * 5, y: point[1] + 3, anchor: side > 0 ? "start" : "end" };
+    // Keep pin names below the wire, clear of the current arrow and the value above it.
+    return { x: point[0], y: point[1] + 11, anchor: "middle" };
   }
   return { x: point[0] - 4, y: point[1] + 2, anchor: "end" };
 }
@@ -794,6 +794,27 @@ export function updateNodeKind(source: DiagramSpec, id: string, kind: string): D
   const node = spec.nodes.find((item) => item.id === id);
   if (node) node.type = kind;
   return spec;
+}
+
+// The properties `part_label` (crates/domains/src/electrical/layout.rs) draws without a label.
+const VALUE_PROPS: Record<string, string[]> = {
+  resistor: ["resistance_ohm"],
+  battery: ["voltage_v"],
+  capacitor: ["capacitance_f"],
+  inductor: ["inductance_h"],
+  lamp: ["power_w", "voltage_v"],
+  diode: ["forward_voltage_v", "color"],
+  led: ["forward_voltage_v", "color"],
+  ammeter: ["reading_a", "range_a"],
+  voltmeter: ["reading_v", "range_v"],
+  switch: ["state"],
+};
+
+export function labelHidesValue(node: DiagramSpec["nodes"][number]): boolean {
+  const props = (node.props ?? {}) as Record<string, unknown>;
+  return Boolean(node.label?.trim()) && (VALUE_PROPS[node.type] ?? []).some(
+    (name) => typeof props[name] === (name === "color" || name === "state" ? "string" : "number"),
+  );
 }
 
 export function updateNodeDetails(

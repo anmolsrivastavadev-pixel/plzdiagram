@@ -71,9 +71,8 @@ Parallel
 For larger circuits the engine repeats the same two reductions. A series
 join must occur away from the battery terminals. Each block remembers its
 entry pin so the engine can reverse its drawing direction while preserving
-pin identities. If reduction stalls, inspect the parts named in the
-`unsupported_topology` issue. For example, a wire or component connecting
-the midpoints of two branches can form a bridge.
+pin identities. If reduction stalls, the engine checks for a Wheatstone
+bridge before reporting `unsupported_topology`.
 
 ## Place the ladder
 
@@ -92,6 +91,26 @@ its second pin. The engine removes redundant points on straight segments.
 Several routes can follow the same rail. Their input order stays intact
 so the viewer can match route number `i` to edge number `i`. A junction
 dot marks three or more distinct wire directions at a route vertex.
+
+## Draw a Wheatstone bridge
+
+![A battery feeds two upright resistor pairs. R5 joins the left and right midpoints horizontally.](../examples/electrical/wheatstone-bridge.svg)
+
+In the [bridge example](../examples/electrical/wheatstone-bridge.json), R1 and
+R3 form the left side and R2 and R4 form the right. R5 joins the two midpoints.
+Each midpoint now has three connections, so neither pair can reduce in series.
+
+The engine looks for one battery and five resistors on four nets. The only
+resistor touching neither battery terminal is the cross resistor. Each end
+must connect to one resistor going to positive and one going to negative.
+The upper resistor whose ID sorts first goes on the left. The cross resistor
+stays centred when labels widen the spacing. Reversing a pin pair changes
+which pin is drawn at each end.
+
+The layout works for balanced and unbalanced values, or without values.
+Ground taps can share the return net. Extra loads, meters and nested bridges
+fall outside this layout. For an unsupported network, inspect the named parts
+and remove extra branches or break the drawing into smaller circuits.
 
 ## Try it
 

@@ -13,6 +13,92 @@ fn issue(spec: &DiagramSpec) -> (String, String) {
 }
 
 #[test]
+fn balanced_bridge_has_equal_midpoint_voltages_and_no_cross_current() {
+    let mut bridge = spec(include_str!(
+        "../../../examples/electrical/wheatstone-bridge.json"
+    ));
+    let point = nominal_operating_point(&bridge);
+    assert_eq!(point.status, NominalStatus::Complete);
+    assert_eq!(point.load_resistance_ohm, Some(1000.));
+    assert_eq!(point.parts[0].current_a, Some(-0.006));
+    for arm in &point.parts[1..5] {
+        assert_eq!(arm.voltage_v, Some(3.));
+        assert_eq!(arm.current_a, Some(0.003));
+    }
+    assert_eq!(point.parts[5].voltage_v, Some(0.));
+    assert_eq!(point.parts[5].current_a, Some(0.));
+    assert_eq!(point.wire_voltages[2..6], [Some(3.); 4]);
+
+    // Both sides divide in a 1:3 ratio, despite different absolute values.
+    for (node, ohms) in bridge.nodes[1..5].iter_mut().zip([1., 0.1, 3., 0.3]) {
+        node.props.insert("resistance_ohm".into(), ohms.into());
+    }
+    assert_eq!(
+        nominal_operating_point(&bridge).parts[5].current_a,
+        Some(0.)
+    );
+
+    bridge.nodes[5].props.clear();
+    assert_eq!(
+        nominal_operating_point(&bridge).status,
+        NominalStatus::Incomplete
+    );
+    assert!(layout(&bridge).is_ok());
+}
+
+#[test]
+fn unbalanced_bridge_accounts_for_loading_polarity_and_power_ratings() {
+    let mut bridge = spec(include_str!(
+        "../../../examples/electrical/wheatstone-bridge.json"
+    ));
+    bridge.nodes[0].props.insert("voltage_v".into(), 24.into());
+    bridge.nodes[0]
+        .props
+        .insert("internal_resistance_ohm".into(), 1000.into());
+    bridge.nodes[2]
+        .props
+        .insert("resistance_ohm".into(), 2000.into());
+    bridge.nodes[5]
+        .props
+        .insert("resistance_ohm".into(), 1000.into());
+    bridge.edges[4].to = "R5.b".into();
+    bridge.edges[5].from = "R5.a".into();
+    // At 13 V on the rails the midpoint voltages are 6 V and 5 V.
+    // R5 carries 1 mA from left to right, against its a-to-b orientation.
+    let point = nominal_operating_point(&bridge);
+    assert_eq!(point.parts.len(), 6);
+    for (part, (volts, ma)) in point.parts.iter().zip([
+        (13., -11.),
+        (7., 7.),
+        (8., 4.),
+        (6., 6.),
+        (5., 5.),
+        (-1., -1.),
+    ]) {
+        assert!((part.voltage_v.unwrap() - volts).abs() < 1e-10);
+        assert!((1000. * part.current_a.unwrap() - ma).abs() < 1e-10);
+    }
+    for (actual, volts) in point
+        .wire_voltages
+        .iter()
+        .zip([13., 13., 6., 5., 6., 5., 0., 0.])
+    {
+        assert!((actual.unwrap() - volts).abs() < 1e-10);
+    }
+    bridge.nodes[5]
+        .props
+        .insert("power_w".into(), 0.0005.into());
+    assert_eq!(
+        issue(&bridge),
+        (
+            "exceeds_component_rating".into(),
+            "/nodes/5/props/power_w".into()
+        )
+    );
+    assert!(layout(&bridge).is_ok());
+}
+
+#[test]
 fn nominal_operating_point_reports_component_voltage_current_and_meter_voltage() {
     let spec = spec(include_str!(
         "../../../examples/electrical/voltage-divider.json"
@@ -279,7 +365,7 @@ fn picovolt_readings_remain_visible_in_diagnostics_and_drawings() {
     .unwrap();
     let svg = String::from_utf8(image).unwrap();
     assert!(svg.contains("nominal 3 pV"));
-    assert!(svg.contains("6 pV red"));
+    assert!(svg.contains(">6 pV</text>"));
     spec.nodes[3].props.insert("reading_v".into(), 3e-12.into());
     assert!(validate(&spec).is_empty());
 }

@@ -1,12 +1,12 @@
 {
   "domain": "electrical",
-  "title": "Measuring current in two unequal branches",
+  "title": "Measuring current in two branches",
   "nodes": [
-    {"id": "B1", "type": "battery", "label": "6 V", "props": {"voltage_v": 6}},
-    {"id": "A1", "type": "ammeter", "label": "100 mA range", "props": {"range_a": 0.1}},
-    {"id": "R1", "type": "resistor", "label": "120 Ω", "props": {"resistance_ohm": 120}},
-    {"id": "A2", "type": "ammeter", "label": "100 mA range", "props": {"range_a": 0.1}},
-    {"id": "R2", "type": "resistor", "label": "300 Ω", "props": {"resistance_ohm": 300}}
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
+    {"id": "A1", "type": "ammeter", "props": {"range_a": 0.1}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 120}},
+    {"id": "A2", "type": "ammeter", "props": {"range_a": 0.1}},
+    {"id": "R2", "type": "resistor", "props": {"resistance_ohm": 300}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "A1.positive"},

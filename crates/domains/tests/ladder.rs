@@ -24,6 +24,7 @@ fn circuit(parts: &str, wires: &str) -> DiagramSpec {
 /// Lay out a circuit and check every geometric promise the layout makes.
 fn check(spec: &DiagramSpec) -> Scene<[f64; 2]> {
     let result = layout(spec).unwrap_or_else(|issues| panic!("{issues:#?}"));
+    result.check_geometry().unwrap();
     assert_eq!(
         format!("{result:?}"),
         format!("{:?}", layout(spec).unwrap())
@@ -129,19 +130,104 @@ fn parallel_pair_nested_in_a_series_chain_inside_a_parallel_block() {
     assert_eq!(d1.min[1], r2.min[1], "R2 is centered on the taller rung");
 }
 
+fn wheatstone() -> DiagramSpec {
+    serde_json::from_str(include_str!(
+        "../../../examples/electrical/wheatstone-bridge.json"
+    ))
+    .unwrap()
+}
+
 #[test]
-fn a_bridge_or_shorted_battery_is_rejected() {
-    let bridge = circuit(
-        "B1:battery R1:resistor R2:resistor R3:resistor R4:resistor R5:resistor",
-        "B1.positive-R1.a B1.positive-R2.a R1.b-R3.a R2.b-R4.a R1.b-R5.a R5.b-R2.b \
-         R3.b-B1.negative R4.b-B1.negative",
+fn wheatstone_has_two_distinct_midpoints_and_a_centred_cross_resistor() {
+    let spec = wheatstone();
+    let scene = check(&spec);
+    let [a, b, c, d, cross] = ["R1", "R2", "R3", "R4", "R5"].map(|id| &scene.nodes[id].ports);
+    let [left, right] = [a["a"][0], b["a"][0]];
+    let mid = cross["a"][1];
+    assert_eq!(a["a"][1], b["a"][1]);
+    assert_eq!(c["b"][1], d["b"][1]);
+    assert_eq!([c["a"][0], d["a"][0]], [left, right]);
+    assert_eq!(a["b"][1] + c["a"][1], 2. * mid);
+    assert_eq!(cross["b"][1], mid);
+    assert!(left < cross["a"][0] && cross["b"][0] < right);
+    assert_eq!(cross["a"][0] + cross["b"][0], left + right);
+    assert!(
+        scene
+            .routes
+            .iter()
+            .flatten()
+            .flatten()
+            .all(|v| v % 20. == 0.)
     );
+
+    let svg = String::from_utf8(plzdiagram_domains::render_svg(&spec).unwrap()).unwrap();
+    assert!(svg.contains("Wheatstone bridge"));
+    assert_eq!(svg.matches("<circle ").count(), 4);
+    for x in [left, right] {
+        assert!(svg.contains(&format!(r#"<circle cx="{x}" cy="{mid}""#)));
+    }
+}
+
+#[test]
+fn bridge_placement_follows_nets_and_preserves_every_pin_orientation() {
+    // Both midpoints branch at the cross resistor. The battery taps just one arm.
+    let mut spec = circuit(
+        "Z:resistor C:resistor B:battery D:resistor A:resistor X:resistor",
+        "B.positive-A.a A.a-C.a A.b-X.a X.a-Z.a C.b-X.b X.b-D.a Z.b-D.b D.b-B.negative",
+    );
+    let original = check(&spec);
+    spec.nodes.reverse();
+    spec.edges.reverse();
+    for edge in &mut spec.edges {
+        std::mem::swap(&mut edge.from, &mut edge.to);
+    }
+    let resistors = ["A", "Z", "C", "D", "X"];
+    for mask in 0..32 {
+        let mut reversed = spec.clone();
+        for edge in &mut reversed.edges {
+            for pin in [&mut edge.from, &mut edge.to] {
+                let (id, port) = pin.split_once('.').unwrap();
+                if let Some(i) = resistors.iter().position(|&s| s == id)
+                    && mask & (1 << i) != 0
+                {
+                    *pin = format!("{id}.{}", if port == "a" { "b" } else { "a" });
+                }
+            }
+        }
+        let scene = check(&reversed);
+        for (i, id) in resistors.into_iter().enumerate() {
+            let entry = if mask & (1 << i) == 0 { "a" } else { "b" };
+            assert_eq!(scene.nodes[id].ports[entry], original.nodes[id].ports["a"]);
+        }
+    }
+}
+
+#[test]
+fn bridge_leaves_room_for_wide_labels_on_the_cross_and_sides() {
+    for i in [1, 3, 5] {
+        let mut spec = wheatstone();
+        spec.nodes[i].label = Some("Long resistor label".into());
+        let scene = check(&spec);
+        assert!(scene.nodes["R2"].min[0] - scene.nodes["R1"].max[0] > 220.);
+    }
+}
+
+#[test]
+fn an_extra_bridge_branch_or_shorted_battery_is_rejected() {
+    let extra = circuit(
+        "B1:battery R1:resistor R2:resistor R3:resistor R4:resistor R5:resistor R6:resistor",
+        "B1.positive-R1.a B1.positive-R2.a R1.b-R3.a R2.b-R4.a R1.b-R5.a R5.b-R2.b \
+         R3.b-B1.negative R4.b-B1.negative R1.b-R6.a R6.b-R2.b",
+    );
+    let mut mixed = wheatstone();
+    mixed.nodes[5].kind = "lamp".into();
     let shorted = circuit(
         "B1:battery R1:resistor",
         "B1.positive-R1.a R1.b-B1.negative B1.positive-B1.negative",
     );
     for (spec, path, named) in [
-        (bridge, "/nodes/1", "R1, R2, R3, R4, R5"),
+        (extra, "/nodes/1", "R1, R2, R3, R4, R5, R6"),
+        (mixed, "/nodes/1", "R1, R2, R3, R4, R5"),
         (shorted, "/nodes/0", "B1"),
     ] {
         let issues = layout(&spec).unwrap_err();
@@ -151,11 +237,7 @@ fn a_bridge_or_shorted_battery_is_rejected() {
             ("unsupported_topology", path)
         );
         assert!(issue.message.contains(named), "{issue:#?}");
-        assert!(
-            issue
-                .hint
-                .contains("Only series-parallel circuits are supported")
-        );
+        assert!(issue.hint.contains("Wheatstone bridge"));
     }
 }
 

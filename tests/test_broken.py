@@ -24,7 +24,7 @@ REPAIRS = {
     "series_bulbs": [
         (
             "/nodes/-",
-            {"id": "L2", "type": "lamp", "label": "3 V", "props": {"voltage_v": 3}},
+            {"id": "L2", "type": "lamp", "props": {"voltage_v": 3}},
         )
     ],
     "parallel_bulbs": [

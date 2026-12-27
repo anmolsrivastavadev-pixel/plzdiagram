@@ -181,6 +181,8 @@ fn a_switch_without_a_state_defaults_to_open() {
         "../../../examples/electrical/symbols/switch.json"
     ))
     .unwrap();
+    // Fixed text, so only the switch symbol can differ.
+    spec.nodes[1].label = Some("S1".into());
     let original = svg(&layout(&spec).unwrap());
     spec.nodes[1].props.clear();
     assert_eq!(svg(&layout(&spec).unwrap()), original);
@@ -328,6 +330,38 @@ fn captions_are_optional_escaped_and_inside_the_canvas() {
 }
 
 #[test]
+fn bridge_readings_use_compact_engineering_units() {
+    use plzdiagram_domains::electrical::svg::{DrawingOptions, draw_with_options};
+    use plzdiagram_domains::svg::Canvas;
+    let mut spec: plzdiagram_core::DiagramSpec = serde_json::from_str(include_str!(
+        "../../../examples/electrical/wheatstone-bridge.json"
+    ))
+    .unwrap();
+    let render = |spec: &plzdiagram_core::DiagramSpec| {
+        draw_with_options(
+            &layout(spec).unwrap(),
+            &Canvas::default(),
+            0.,
+            DrawingOptions {
+                show_measurements: true,
+                large_text: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    let balanced = render(&spec);
+    assert!(balanced.contains("0 V · 0 A"));
+    assert_eq!(balanced.matches("3 V · 3 mA").count(), 4);
+    spec.nodes[2]
+        .props
+        .insert("resistance_ohm".into(), 2000.into());
+    let unbalanced = render(&spec);
+    assert!(unbalanced.contains("287 mV · 611 µA"));
+    assert!(unbalanced.contains("3.31 V · 3.31 mA"));
+}
+
+#[test]
 fn nominal_measurements_and_current_arrows_are_optional() {
     use plzdiagram_domains::{
         electrical::svg::{DrawingOptions, draw_with_options},
@@ -356,10 +390,12 @@ fn nominal_measurements_and_current_arrows_are_optional() {
     assert_eq!(image.matches("3 V · 3 mA").count(), 2);
     assert!(!image.contains("nominal 3 V"));
     assert_eq!(image.matches("measurement-current").count(), 6);
-    assert_eq!(image.matches(r##"stroke="#d62728""##).count(), 1);
-    assert_eq!(image.matches(r##"stroke="#f58c00""##).count(), 2);
-    assert_eq!(image.matches(r##"stroke="#202020""##).count(), 2);
-    assert!(image.contains("Wire color: 0 V black · 3 V orange · 6 V red"));
+    let wires = &image[..image.find("</g>").unwrap()];
+    assert_eq!(wires.matches(r##"stroke="#d62728""##).count(), 1);
+    assert_eq!(wires.matches(r##"stroke="#f58c00""##).count(), 2);
+    assert_eq!(wires.matches(r##"stroke="#202020""##).count(), 2);
+    let readings: Vec<_> = legend(&image).into_iter().map(|e| e.reading).collect();
+    assert_eq!(readings, ["0 V", "3 V", "6 V"]);
     assert!(!image.contains("\\n"));
 
     let mut incorrect = layout(&serde_json::from_str(json).unwrap()).unwrap();
@@ -406,7 +442,7 @@ fn accessible_text_follows_the_circuit_and_escapes_titles() {
     let image = svg(&scene);
     assert_eq!(image, expected);
     assert!(image.contains("<title>Electrical circuit with battery, resistor and LED</title>"));
-    assert!(image.contains("resistor R1 470 Ω, then LED D1 Red"));
+    assert!(image.contains("resistor R1 470 Ω, then LED D1 red"));
     assert!(image.find("<desc>").unwrap() < image.find("<rect ").unwrap());
     use plzdiagram_domains::{
         electrical::svg::{DrawingOptions, draw_with_options},
@@ -441,4 +477,132 @@ fn description_distinguishes_a_parallel_meter_and_series_loads() {
     assert!(image.contains("2 parallel branches"));
     assert!(image.contains("resistor R1 100 Ω, then resistor R2 200 Ω"));
     assert!(image.contains("(voltmeter V1"));
+}
+
+struct LegendEntry {
+    x: f64,
+    y: f64,
+    color: String,
+    reading: String,
+}
+
+fn attribute<'a>(element: &'a str, name: &str) -> &'a str {
+    let rest = element.split_once(&format!(" {name}=\"")).unwrap().1;
+    rest.split_once('"').unwrap().0
+}
+
+/// Each swatch with the reading centred under it.
+fn legend(image: &str) -> Vec<LegendEntry> {
+    let group = image.split_once("<g class=\"legend\">").unwrap().1;
+    let lines: Vec<_> = group.split_once("</g>").unwrap().0.trim().lines().collect();
+    assert!(lines[0].ends_with(">Wire voltage</text>"));
+    lines[1..]
+        .chunks(2)
+        .map(|pair| {
+            let x: f64 = attribute(pair[1], "x").parse().unwrap();
+            let [x1, x2] = ["x1", "x2"].map(|n| attribute(pair[0], n).parse::<f64>().unwrap());
+            assert!(((x1 + x2) / 2. - x).abs() < 0.02, "swatch and reading");
+            LegendEntry {
+                x,
+                y: attribute(pair[1], "y").parse().unwrap(),
+                color: attribute(pair[0], "stroke").into(),
+                reading: pair[1].split(['>', '<']).nth(2).unwrap().into(),
+            }
+        })
+        .collect()
+}
+
+fn with_values(json: &str, large_text: bool) -> String {
+    use plzdiagram_domains::{
+        electrical::svg::{DrawingOptions, draw_with_options},
+        svg::Canvas,
+    };
+    let resolved = layout(&serde_json::from_str(json).unwrap()).unwrap();
+    let options = DrawingOptions {
+        show_measurements: true,
+        large_text,
+        ..Default::default()
+    };
+    draw_with_options(&resolved, &Canvas::default(), 0., options).unwrap()
+}
+
+/// A battery and resistors in one loop, ending with an ammeter.
+fn series(volts: u32, ohms: &[u32]) -> String {
+    let mut nodes =
+        vec![serde_json::json!({"id": "B1", "type": "battery", "props": {"voltage_v": volts}})];
+    let mut edges = Vec::new();
+    let mut from = "B1.positive".to_owned();
+    for (i, resistance) in ohms.iter().enumerate() {
+        nodes.push(serde_json::json!(
+            {"id": format!("R{i}"), "type": "resistor", "props": {"resistance_ohm": resistance}}
+        ));
+        edges.push(serde_json::json!({"from": from, "to": format!("R{i}.a")}));
+        from = format!("R{i}.b");
+    }
+    nodes.push(serde_json::json!({"id": "A1", "type": "ammeter"}));
+    edges.push(serde_json::json!({"from": from, "to": "A1.positive"}));
+    edges.push(serde_json::json!({"from": "A1.negative", "to": "B1.negative"}));
+    serde_json::json!({"domain": "electrical", "nodes": nodes, "edges": edges}).to_string()
+}
+
+#[test]
+fn wire_legend_lists_the_voltages_drawn_not_the_middle_of_the_scale() {
+    let image = with_values(
+        r#"{"domain": "electrical", "nodes": [
+            {"id": "B1", "type": "battery", "props": {"voltage_v": 9}},
+            {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 1000}},
+            {"id": "R2", "type": "resistor", "props": {"resistance_ohm": 1000}},
+            {"id": "R3", "type": "resistor", "props": {"resistance_ohm": 1000}}
+        ], "edges": [
+            {"from": "B1.positive", "to": "R2.a"},
+            {"from": "B1.positive", "to": "R3.a"},
+            {"from": "R2.b", "to": "R1.a"},
+            {"from": "R3.b", "to": "R1.a"},
+            {"from": "R1.b", "to": "B1.negative"}
+        ]}"#,
+        false,
+    );
+    let entries = legend(&image);
+    let readings: Vec<_> = entries.iter().map(|e| e.reading.as_str()).collect();
+    assert_eq!(readings, ["0 V", "6 V", "9 V"]);
+    // The swatches are exactly the wire colours.
+    let wires = &image[..image.find("</g>").unwrap()];
+    for (entry, count) in entries.iter().zip([1, 2, 2]) {
+        let stroke = format!(r#" stroke="{}"/>"#, entry.color);
+        assert_eq!(wires.matches(&stroke).count(), count, "{}", entry.reading);
+    }
+}
+
+#[test]
+fn wire_legend_shows_a_rounding_remainder_as_zero() {
+    // 5 V less the two drops leaves -4.4e-16 V in floating point.
+    let image = with_values(&series(5, &[10, 33]), false);
+    let readings: Vec<_> = legend(&image).into_iter().map(|e| e.reading).collect();
+    assert_eq!(readings, ["0 V", "3.84 V", "5 V"]);
+}
+
+#[test]
+fn wire_legend_wraps_into_even_centred_rows_inside_the_drawing() {
+    let ohms = [100, 220, 470, 330, 150, 680, 120].repeat(2);
+    for large_text in [false, true] {
+        let image = with_values(&series(5, &ohms), large_text);
+        let entries = legend(&image);
+        assert_eq!(entries.len(), 15);
+        let rows: Vec<_> = entries.chunk_by(|a, b| a.y == b.y).collect();
+        assert_eq!(rows.iter().map(|r| r.len()).collect::<Vec<_>>(), [8, 7]);
+        let view: Vec<f64> = attribute(&image, "viewBox")
+            .split(' ')
+            .map(|v| v.parse().unwrap())
+            .collect();
+        let pitch = rows[0][1].x - rows[0][0].x;
+        for row in rows {
+            let center = (row[0].x + row[row.len() - 1].x) / 2.;
+            assert!((center - (view[0] + view[2] / 2.)).abs() < 0.02);
+            for pair in row.windows(2) {
+                assert!((pair[1].x - pair[0].x - pitch).abs() < 0.02);
+            }
+            assert!(row[0].x > view[0] && row[row.len() - 1].x < view[0] + view[2]);
+            assert!(row[0].y < view[1] + view[3]);
+        }
+    }
 }

@@ -1,4 +1,4 @@
-//! Series-parallel layout on a fixed grid, with right-angle wires and the battery
+//! Circuit layout on a fixed grid, with right-angle wires and the battery
 //! upright on the left. A plain series loop goes clockwise around a rectangle. With
 //! parallel branches it becomes a ladder: rungs between an upper and a lower rail.
 
@@ -22,9 +22,9 @@ const HALF_SHORT: f64 = GRID / 2.0;
 /// Room for one part and the wire after it along a side of the loop.
 const SLOT: f64 = 4.0 * GRID;
 const SOURCE: &str = "battery";
-const HINT: &str = "Only series-parallel circuits are supported for now: at least one battery, two-pin \
-                    parts with every pin wired, joined in series or in parallel between the \
-                    reference battery's pins.";
+const HINT: &str = "Wire every pin. Use a series-parallel circuit between the battery terminals \
+                    or a Wheatstone bridge with two pairs of resistors and a fifth resistor \
+                    joining their midpoints.";
 /// Direction of travel on each side, clockwise: left (going up), top, right, bottom.
 const TRAVEL: [Point; 4] = [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]];
 
@@ -32,7 +32,19 @@ mod grounds;
 
 type Point = [f64; 2];
 /// A pin as (node index, catalog port index or anonymous box end).
-type Pin = (usize, usize);
+pub(super) type Pin = (usize, usize);
+
+pub(super) enum Network {
+    SeriesParallel(Tree),
+    Wheatstone(Bridge),
+}
+
+/// Entry pins in drawing order: top to bottom on each side, left to right across.
+pub(super) struct Bridge {
+    pub(super) left: [Pin; 2],
+    pub(super) right: [Pin; 2],
+    pub(super) cross: Pin,
+}
 
 pub(super) struct Circuit {
     ports: Vec<&'static [String]>,
@@ -127,6 +139,7 @@ impl Tree {
 }
 
 /// The layout and drawing must reserve space for exactly the same text.
+/// The desktop's `labelHidesValue` lists the same value properties.
 pub(super) fn part_label(node: &plzdiagram_core::Node) -> String {
     let id = &node.id;
     let quantity = |key: &str, unit: &str| {
@@ -170,7 +183,7 @@ fn column_width(spec: &DiagramSpec, index: usize) -> f64 {
     SLOT.max((required / GRID).ceil() * GRID)
 }
 
-/// Lay out a series-parallel circuit around a reference battery.
+/// Lay out a series-parallel circuit or a Wheatstone bridge around a reference battery.
 pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
     let mut issues = validate_with_catalog(spec, Some(CATALOG.as_slice()));
     super::validate_structure(spec, &mut issues);
@@ -178,8 +191,8 @@ pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
         return Err(issues);
     }
     let circuit = connect(spec)?;
-    let tree = reduce(spec, &circuit)?;
-    let scene = grounds::place_with_references(spec, circuit, &tree).map_err(|err| vec![err])?;
+    let network = reduce(spec, &circuit)?;
+    let scene = grounds::place_with_references(spec, circuit, &network).map_err(|err| vec![err])?;
     Ok(ResolvedLayout {
         version: Version::Draft1,
         spec: spec.clone(),
@@ -589,8 +602,46 @@ impl Reduction {
     }
 }
 
-/// Merge parts in series and in parallel until one block joins the battery's two nets.
-pub(super) fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
+/// A bridge has exactly five distinct net pairs. Only the cross resistor
+/// touches neither battery terminal. Its ends identify the two midpoints.
+fn wheatstone(spec: &DiagramSpec, links: &[Link], [pos, neg]: [usize; 2]) -> Option<Bridge> {
+    if links.len() != 5 {
+        return None;
+    }
+    let ([a, b], _) = links
+        .iter()
+        .find(|(ends, _)| !ends.contains(&pos) && !ends.contains(&neg))?;
+    let resistor = |from, to| {
+        links.iter().find_map(|(ends, tree)| {
+            let &Tree::Part(i, entry) = tree else {
+                return None;
+            };
+            if spec.nodes[i].kind != "resistor" {
+                return None;
+            }
+            if *ends == [from, to] {
+                Some((i, entry))
+            } else if *ends == [to, from] {
+                Some((i, 1 - entry))
+            } else {
+                None
+            }
+        })
+    };
+    let side = |mid| Some([resistor(pos, mid)?, resistor(mid, neg)?]);
+    // Keep the drawing stable when nodes, wires or pin directions change order.
+    let mut sides = [(side(*a)?, *a), (side(*b)?, *b)];
+    sides.sort_by_key(|(pins, _)| &spec.nodes[pins[0].0].id);
+    let [(left, l), (right, r)] = sides;
+    Some(Bridge {
+        left,
+        right,
+        cross: resistor(l, r)?,
+    })
+}
+
+/// Reduce series and parallel blocks, then check for an irreducible bridge.
+pub(super) fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Network, Vec<Issue>> {
     let battery = circuit.battery;
     let ends = |node: usize| [circuit.net((node, 0)), circuit.net((node, 1))];
     let [pos, neg] = ends(battery);
@@ -638,7 +689,7 @@ pub(super) fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<
             pin = peer[2 * pin.0 + (1 - pin.1)];
         }
         if parts.len() == links.len() {
-            return Ok(Tree::Series(parts));
+            return Ok(Network::SeriesParallel(Tree::Series(parts)));
         }
     }
     let mut reduction = Reduction::new(links, [pos, neg]);
@@ -648,11 +699,14 @@ pub(super) fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<
     if let [(e, tree)] = &links[..]
         && spans(e)
     {
-        return Ok(if e[0] == pos {
+        return Ok(Network::SeriesParallel(if e[0] == pos {
             tree.clone()
         } else {
             tree.clone().flip()
-        });
+        }));
+    }
+    if let Some(bridge) = wheatstone(spec, &links, [pos, neg]) {
+        return Ok(Network::Wheatstone(bridge));
     }
     let mut stuck = Vec::new();
     links
@@ -666,13 +720,12 @@ pub(super) fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<
         .collect();
     let id = &spec.nodes[battery].id;
     let message = format!(
-        "Parts {} are not in series or in parallel between the battery's pins \
-         (a bridge, a dead end or a separate loop).",
+        "Parts {} do not form a series-parallel network or a five-resistor Wheatstone bridge \
+         between the battery's pins.",
         names.join(", ")
     );
     let fix = format!(
-        "Rewire them so every path runs from '{id}.positive' to '{id}.negative' through parts in series \
-         or in parallel."
+        "Check the paths from '{id}.positive' to '{id}.negative' for extra links, dead ends or separate loops."
     );
     let path = format!("/nodes/{}", stuck.first().map_or(battery, |pin| pin.0));
     Err(vec![unsupported(path, message, &fix)])
@@ -691,18 +744,23 @@ fn spread(k: usize, count: usize, length: f64) -> f64 {
     start + k as f64 * pitch
 }
 
-fn place(spec: &DiagramSpec, circuit: &Circuit, tree: &Tree) -> Result<Scene<Point>, Issue> {
+fn place(spec: &DiagramSpec, circuit: &Circuit, network: &Network) -> Result<Scene<Point>, Issue> {
     let mut sheet = Sheet {
         spec,
         circuit,
         nodes: BTreeMap::new(),
     };
-    let routes = if let Some((outgoing, rungs, returning)) = tree.ladder_sections() {
-        sheet.ladder(outgoing, rungs, returning)?
-    } else {
-        let mut parts = Vec::new();
-        tree.parts(&mut parts);
-        sheet.series_loop(&parts)?
+    let routes = match network {
+        Network::Wheatstone(bridge) => sheet.bridge(bridge)?,
+        Network::SeriesParallel(tree) => {
+            if let Some((outgoing, rungs, returning)) = tree.ladder_sections() {
+                sheet.ladder(outgoing, rungs, returning)?
+            } else {
+                let mut parts = Vec::new();
+                tree.parts(&mut parts);
+                sheet.series_loop(&parts)?
+            }
+        }
     };
     Ok(Scene {
         nodes: sheet.nodes,
@@ -890,6 +948,38 @@ impl Sheet<'_> {
             self.upright(&mut pins, block, x, [y, end]);
             y = end;
         }
+        self.finish_rails(pins, height)
+    }
+
+    fn bridge(&mut self, bridge: &Bridge) -> Result<Vec<Vec<Point>>, Issue> {
+        let mut pins = BTreeMap::new();
+        // Leave space for the source and midpoint readings even with large text.
+        let left = column_width(self.spec, self.circuit.battery).max(1.5 * SLOT);
+        // An even number of grid steps keeps the cross resistor centred on the grid.
+        let pitch = [bridge.left[0], bridge.left[1], bridge.cross]
+            .map(|(i, _)| column_width(self.spec, i))
+            .into_iter()
+            .fold(2.0 * SLOT, f64::max);
+        let half = (pitch / (2.0 * GRID)).ceil() * GRID;
+        let right = left + 2.0 * half;
+        // Three rows leave a full pitch between the upper and cross labels.
+        let mid = 1.5 * SLOT;
+        for (x, [upper, lower]) in [(left, bridge.left), (right, bridge.right)] {
+            self.vertical_part(&mut pins, upper, [x, mid - SLOT], [0.0, mid]);
+            self.vertical_part(&mut pins, lower, [x, mid + SLOT], [mid, 2.0 * mid]);
+        }
+        let (node, entry) = bridge.cross;
+        let [a, b] = self.put(bridge.cross, TRAVEL[1], [left + half, mid]);
+        pins.insert((node, entry), (a, [left, mid]));
+        pins.insert((node, 1 - entry), (b, [right, mid]));
+        self.finish_rails(pins, 2.0 * mid)
+    }
+
+    fn finish_rails(
+        &mut self,
+        mut pins: BTreeMap<Pin, (Point, Point)>,
+        height: f64,
+    ) -> Result<Vec<Vec<Point>>, Issue> {
         let battery = self.circuit.battery;
         let [low, high] = self.put((battery, 1), TRAVEL[0], [0.0, snap(height / 2.0)]);
         pins.insert((battery, 1), (low, [0.0, height]));
@@ -1024,13 +1114,25 @@ pub(super) fn description(spec: &DiagramSpec) -> String {
     if spec.domain == "electrical"
         && crate::validate(spec).is_empty()
         && let Ok(circuit) = connect(spec)
-        && let Ok(tree) = reduce(spec, &circuit)
+        && let Ok(network) = reduce(spec, &circuit)
     {
         let source = part(&spec.nodes[circuit.battery]);
-        let mut text = format!(
-            "The circuit runs from the positive terminal of {source} through {} to the negative terminal.",
-            path(&tree, spec)
-        );
+        let mut text = match network {
+            Network::SeriesParallel(tree) => format!(
+                "The circuit runs from the positive terminal of {source} through {} to the negative terminal.",
+                path(&tree, spec)
+            ),
+            Network::Wheatstone(bridge) => {
+                let side = |pins: [Pin; 2]| pins.map(|(i, _)| part(&spec.nodes[i])).join(" then ");
+                format!(
+                    "A Wheatstone bridge across {source} has {} on the left and {} on the right. \
+                     The midpoints are joined by {}.",
+                    side(bridge.left),
+                    side(bridge.right),
+                    part(&spec.nodes[bridge.cross.0])
+                )
+            }
+        };
         for ground in spec.nodes.iter().filter(|node| node.kind == "ground") {
             text.push_str(&format!(
                 " Ground {} connects to the return rail.",
@@ -1062,10 +1164,41 @@ mod tests {
             Tree::Series(vec![Tree::Part(1, 0), Tree::Part(2, 0)]),
             Tree::Series(vec![Tree::Part(4, 0)]),
         ]);
-        let issue = place(&spec, &circuit, &incomplete).unwrap_err();
+        let issue = place(&spec, &circuit, &Network::SeriesParallel(incomplete)).unwrap_err();
         assert_eq!(issue.code, "unsupported_topology");
         assert_eq!(issue.path, "/nodes/3");
         assert!(issue.message.contains("D2.anode"));
         assert!(issue.hint.contains("D2.anode"));
+    }
+
+    #[test]
+    fn built_in_example_labels_never_replace_a_part_value() {
+        fn check(dir: &std::path::Path) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                let name = path.to_str().unwrap();
+                if path.is_dir() {
+                    check(&path);
+                } else if name.ends_with(".json") && !name.ends_with(".issues.json") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+                    if name.ends_with(".layout.json") {
+                        json = json["spec"].take();
+                    }
+                    let spec: DiagramSpec = serde_json::from_value(json).unwrap();
+                    for node in spec.nodes.iter().filter(|_| spec.domain == "electrical") {
+                        let mut bare = node.clone();
+                        bare.label = None;
+                        assert!(
+                            node.label.as_ref().is_none_or(|label| *label == node.id)
+                                || part_label(&bare) == node.id,
+                            "{name}: remove the label of {} so its value is drawn",
+                            node.id
+                        );
+                    }
+                }
+            }
+        }
+        check(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples"));
     }
 }

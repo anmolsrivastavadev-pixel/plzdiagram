@@ -18,9 +18,9 @@ The 470 Ω resistor limits the current through the red LED on a 9 V supply.
   "domain": "electrical",
   "title": "LED with a current-limiting resistor",
   "nodes": [
-    {"id": "B1", "type": "battery",  "label": "9 V",   "props": {"voltage_v": 9}},
-    {"id": "R1", "type": "resistor", "label": "470 Ω", "props": {"resistance_ohm": 470}},
-    {"id": "D1", "type": "led",      "label": "Red",   "props": {"color": "red"}}
+    {"id": "B1", "type": "battery",  "props": {"voltage_v": 9}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 470}},
+    {"id": "D1", "type": "led",      "props": {"color": "red"}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "R1.a"},
@@ -36,7 +36,7 @@ The 470 Ω resistor limits the current through the red LED on a 9 V supply.
 
 The same current flows through both identical bulbs, which share the 6 V supply equally.
 
-![Two identical lamps in series](gallery/series_bulbs.svg)
+![Two lamps in series](gallery/series_bulbs.svg)
 
 [Open SVG](gallery/series_bulbs.svg) · [Open JSON](../examples/demo/series_bulbs.json)
 
@@ -46,11 +46,11 @@ The same current flows through both identical bulbs, which share the 6 V supply 
 ```json
 {
   "domain": "electrical",
-  "title": "Two identical lamps in series",
+  "title": "Two lamps in series",
   "nodes": [
-    {"id": "B1", "type": "battery", "label": "6 V", "props": {"voltage_v": 6}},
-    {"id": "L1", "type": "lamp", "label": "3 V", "props": {"voltage_v": 3}},
-    {"id": "L2", "type": "lamp", "label": "3 V", "props": {"voltage_v": 3}}
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
+    {"id": "L1", "type": "lamp", "props": {"voltage_v": 3}},
+    {"id": "L2", "type": "lamp", "props": {"voltage_v": 3}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "L1.a"},
@@ -78,9 +78,9 @@ Each branch connects directly across the supply, so each bulb gets the full 6 V.
   "domain": "electrical",
   "title": "Two lamps across the same supply",
   "nodes": [
-    {"id": "B1", "type": "battery", "label": "6 V", "props": {"voltage_v": 6}},
-    {"id": "L1", "type": "lamp", "label": "6 V", "props": {"voltage_v": 6}},
-    {"id": "L2", "type": "lamp", "label": "6 V", "props": {"voltage_v": 6}}
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
+    {"id": "L1", "type": "lamp", "props": {"voltage_v": 6}},
+    {"id": "L2", "type": "lamp", "props": {"voltage_v": 6}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "L1.a"},
@@ -112,7 +112,7 @@ The ammeter sits in series with the load and the voltmeter measures the potentia
   "nodes": [
     {"id": "B1", "type": "battery", "props": {"voltage_v": 9, "cells": 6}},
     {"id": "A1", "type": "ammeter", "props": {"mode": "dc", "range_a": 0.1}},
-    {"id": "R1", "type": "resistor", "label": "100 Ω", "props": {"resistance_ohm": 100}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 100}},
     {"id": "V1", "type": "voltmeter", "props": {"across": ["R1"], "range_v": 10}}
   ],
   "edges": [

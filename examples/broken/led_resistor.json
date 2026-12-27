@@ -2,9 +2,9 @@
   "domain": "electrical",
   "title": "LED with a current-limiting resistor (LED pin misnamed)",
   "nodes": [
-    {"id": "B1", "type": "battery",  "label": "9 V",   "props": {"voltage_v": 9}},
-    {"id": "R1", "type": "resistor", "label": "470 Ω", "props": {"resistance_ohm": 470}},
-    {"id": "D1", "type": "led",      "label": "Red",   "props": {"color": "red"}}
+    {"id": "B1", "type": "battery",  "props": {"voltage_v": 9}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 470}},
+    {"id": "D1", "type": "led",      "props": {"color": "red"}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "R1.a"},

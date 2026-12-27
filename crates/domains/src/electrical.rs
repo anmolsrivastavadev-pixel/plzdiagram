@@ -29,7 +29,7 @@ static ENGINE: Engine = Engine {
 pub const ID_PATTERN: &str = "^[A-Za-z0-9_-]+$";
 pub const ENDPOINT_PATTERN: &str = r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?$";
 
-pub(super) fn engineering_text(value: f64, unit: &str) -> String {
+fn scaled_value(value: f64) -> Option<(f64, &'static str)> {
     let (scale, prefix) = match value.abs() {
         0.0 => (1., ""),
         n if n >= 1e6 => (1e6, "M"),
@@ -39,9 +39,16 @@ pub(super) fn engineering_text(value: f64, unit: &str) -> String {
         n if n >= 1e-6 => (1e-6, "µ"),
         n if n >= 1e-9 => (1e-9, "n"),
         n if n >= 1e-12 => (1e-12, "p"),
-        _ => return format!("{value:e} {unit}"),
+        _ => return None,
     };
-    let number = format!("{:.6}", value / scale);
+    Some((value / scale, prefix))
+}
+
+pub(super) fn engineering_text(value: f64, unit: &str) -> String {
+    let Some((scaled, prefix)) = scaled_value(value) else {
+        return format!("{value:e} {unit}");
+    };
+    let number = format!("{scaled:.6}");
     format!(
         "{} {prefix}{unit}",
         number.trim_end_matches('0').trim_end_matches('.')

@@ -57,7 +57,8 @@ export interface DrawingOptions {
 }
 
 export interface SpecFile {
-  path: string;
+  /** Null for a layout export: the source is the diagram inside it, not the file. */
+  path: string | null;
   source: string;
 }
 

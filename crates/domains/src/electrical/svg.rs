@@ -11,11 +11,14 @@ use std::{collections::BTreeMap, fmt::Write};
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
 use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP, engineering_text, label_width};
-use crate::svg::{Canvas, check_xml, escape, num};
+use crate::svg::{Canvas, check_xml, escape, num, text_width};
 
 pub use crate::svg::DrawingOptions;
 
 type Point = [f64; 2];
+
+/// Clear space kept between a reading and anything drawn beside it.
+const READING_CLEARANCE: f64 = 2.0;
 
 /// Typography and line weights in layout units. Keep this in sync with
 /// the label metrics used to space the components.
@@ -82,6 +85,15 @@ impl Bounds {
     fn add(&mut self, [x, y]: Point) {
         let [x0, y0, x1, y1] = self.0.unwrap_or([x, y, x, y]);
         self.0 = Some([x0.min(x), y0.min(y), x1.max(x), y1.max(y)]);
+    }
+
+    /// Grow to include one item, and remember it as something readings avoid.
+    fn obstacle(&mut self, item: Bounds, obstacles: &mut Vec<[f64; 4]>) {
+        if let Some([x0, y0, x1, y1]) = item.0 {
+            self.add([x0, y0]);
+            self.add([x1, y1]);
+            obstacles.push([x0, y0, x1, y1]);
+        }
     }
 }
 
@@ -169,6 +181,79 @@ fn junctions(routes: &[Vec<Point>]) -> Vec<Point> {
 fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
     let [x, y, w, h] = [x0, y0, x1 - x0, y1 - y0].map(num);
     format!(r#"<rect x="{x}" y="{y}" width="{w}" height="{h}"/>"#)
+}
+
+/// Key to the wire colours: a swatch for each voltage on the drawing, lowest first.
+/// Each reading is centred under its swatch, so spacing stays even in any font.
+fn voltage_legend(
+    voltages: &[Option<f64>],
+    highest: f64,
+    [left, right]: [f64; 2],
+    top: f64,
+    bounds: &mut Bounds,
+    style: Style,
+) -> String {
+    let mut voltages: Vec<f64> = voltages
+        .iter()
+        .flatten()
+        // Subtracting drops can leave a remainder such as 1e-15 V instead of zero.
+        .map(|&v| if v.abs() <= highest * 1e-9 { 0.0 } else { v })
+        .collect();
+    voltages.sort_unstable_by(f64::total_cmp);
+    let mut entries: Vec<_> = voltages
+        .into_iter()
+        .map(|v| (reading(v, "V"), potential_color(v, highest)))
+        .collect();
+    entries.dedup_by(|a, b| a.0 == b.0);
+
+    let font = style.label * 0.9;
+    let swatch = 18.0;
+    let column = entries.iter().fold(swatch, |widest, (text, _)| {
+        text_width(text, font).max(widest)
+    });
+    let gap = 3.0 * GAP;
+    let per_row = (((right - left + gap) / (column + gap)) as usize).max(1);
+    let center = (left + right) / 2.0;
+    let text = |x: f64, y: f64, content: &str| {
+        format!(
+            "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"{}\" fill=\"currentColor\">{content}</text>\n",
+            num(x),
+            num(y),
+            num(font)
+        )
+    };
+    let mut add = |width: f64, y: f64| {
+        bounds.add([center - width / 2.0, y - font]);
+        bounds.add([center + width / 2.0, y + font * 0.4]);
+    };
+
+    let heading = "Wire voltage";
+    let mut baseline = top + font;
+    add(text_width(heading, font), baseline);
+    let mut legend = format!("<g class=\"legend\">\n{}", text(center, baseline, heading));
+    // Share the entries evenly rather than leaving one alone on the last row.
+    let row_length = entries.len().div_ceil(entries.len().div_ceil(per_row));
+    for row in entries.chunks(row_length.max(1)) {
+        // A wider gap above than below ties each swatch to the reading under it.
+        let y = baseline + 3.0 * GAP;
+        baseline = y + GAP / 2.0 + font;
+        let middle = (row.len() - 1) as f64 / 2.0;
+        add(2.0 * middle * (column + gap) + column, baseline);
+        for (i, (reading, color)) in row.iter().enumerate() {
+            let x = center + (i as f64 - middle) * (column + gap);
+            legend.push_str(&format!(
+                "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{color}\" stroke-width=\"{}\"/>\n",
+                num(x - swatch / 2.0),
+                num(y),
+                num(x + swatch / 2.0),
+                num(y),
+                num(style.stroke * 2.0)
+            ));
+            legend.push_str(&text(x, baseline, reading));
+        }
+    }
+    legend.push_str("</g>\n");
+    legend
 }
 
 /// Draw the resolved scene, with optional additional page margins in CSS pixels.
@@ -274,10 +359,22 @@ pub fn draw_with_options(
     }
     body.push_str("</g>\n");
 
+    let mut obstacles = Vec::new();
+    for pair in scene.routes.iter().flat_map(|route| route.windows(2)) {
+        let mut wire = Bounds(None);
+        let half = style.stroke / 2.0;
+        for &[x, y] in pair {
+            wire.add([x - half, y - half]);
+            wire.add([x + half, y + half]);
+        }
+        obstacles.extend(wire.0);
+    }
+
     let radius = style.junction;
     for [x, y] in junctions(&scene.routes) {
         bounds.add([x - radius, y - radius]);
         bounds.add([x + radius, y + radius]);
+        obstacles.push([x - radius, y - radius, x + radius, y + radius]);
         let [x, y] = [x, y].map(num);
         writeln!(
             body,
@@ -289,65 +386,58 @@ pub fn draw_with_options(
     // check_geometry verified that the sorted IDs match the placement keys exactly.
     let mut nodes: Vec<_> = layout.spec.nodes.iter().enumerate().collect();
     nodes.sort_unstable_by_key(|(_, node)| &node.id);
+    // Readings are placed last, once everything they must avoid is known.
+    let mut parts = Vec::with_capacity(nodes.len());
     for ((index, node), placement) in nodes.into_iter().zip(scene.nodes.values()) {
         let id = &node.id;
         let kind = node.kind.as_str();
         let text = super::layout::part_label(node);
         check_xml(&text, format!("/geometry/scene/nodes/{id}"))?;
         let [id, kind_attr] = [id.as_str(), kind].map(escape);
-        writeln!(
-            body,
-            r#"<g class="part" data-node="{id}" data-type="{kind_attr}" {stroke}>"#
-        )
-        .map_err(write_error)?;
-        for shape in symbol(node, placement, &mut bounds, style) {
-            writeln!(body, "{shape}").map_err(write_error)?;
+        let mut head =
+            format!("<g class=\"part\" data-node=\"{id}\" data-type=\"{kind_attr}\" {stroke}>\n");
+        let mut drawn = Bounds(None);
+        for shape in symbol(node, placement, &mut drawn, style) {
+            writeln!(head, "{shape}").map_err(write_error)?;
         }
-        if let Some(marks) = polarity(kind, placement, &mut bounds, style) {
-            writeln!(body, "{marks}").map_err(write_error)?;
+        if let Some(marks) = polarity(kind, placement, &mut drawn, style) {
+            writeln!(head, "{marks}").map_err(write_error)?;
         }
+        bounds.obstacle(drawn, &mut obstacles);
         bounds.add(placement.min);
         bounds.add(placement.max);
-        body.push_str(&label(placement, &text, &mut bounds, style));
+        let mut named = Bounds(None);
+        head.push_str(&label(placement, &text, &mut named, style));
+        bounds.obstacle(named, &mut obstacles);
+        let (mut reading, mut arrow) = (None, String::new());
         if let Some((measurements, _)) = measurements.as_ref()
             && let Some(values) = measurements.get(&index)
         {
-            body.push_str(&measurement_annotation(
-                node,
-                placement,
-                values.voltage_v,
-                values.current_a,
-                &mut bounds,
-                style,
-            ));
+            reading = Reading::new(node, placement, values.voltage_v, values.current_a, style);
             if let Some(current) = values.current_a {
-                body.push_str(&current_arrow(node, placement, current, &mut bounds));
+                let mut pointed = Bounds(None);
+                arrow = current_arrow(node, placement, current, &mut pointed);
+                bounds.obstacle(pointed, &mut obstacles);
             }
         }
+        parts.push((head, reading, arrow));
+    }
+    let readings: Vec<_> = parts.iter().filter_map(|part| part.1.as_ref()).collect();
+    for (head, reading, arrow) in &parts {
+        body.push_str(head);
+        if let Some(reading) = reading {
+            body.push_str(&reading.draw(&obstacles, &readings, &mut bounds));
+        }
+        body.push_str(arrow);
         body.push_str("</g>\n");
     }
 
     let [left, _, right, mut baseline] = bounds.0.unwrap_or_default();
     let center = (left + right) / 2.;
     let title = layout.spec.title.as_deref().filter(|_| options.show_title);
-    let legend_text = if highest_potential > 0.0 {
-        Some(format!(
-            "Wire color: 0 V black · {} orange · {} red",
-            engineering_text(highest_potential / 2.0, "V"),
-            engineering_text(highest_potential, "V")
-        ))
-    } else {
-        None
-    };
     for (text, size, weight, path) in [
         (title, style.label * 1.3, "bold", "/spec/title"),
         (options.caption, style.label, "normal", "/options/caption"),
-        (
-            legend_text.as_deref(),
-            style.label * 0.9,
-            "normal",
-            "/options/show_measurements",
-        ),
     ] {
         let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
             continue;
@@ -362,6 +452,18 @@ pub fn draw_with_options(
             r#"<text x="{}" y="{}" text-anchor="middle" font-family="sans-serif" font-size="{}" font-weight="{weight}" fill="currentColor">{}</text>"#,
             num(center), num(baseline), num(size), escape(text)
         ).map_err(write_error)?;
+    }
+    if let Some((_, voltages)) = measurements.as_ref()
+        && highest_potential > 0.0
+    {
+        body.push_str(&voltage_legend(
+            voltages,
+            highest_potential,
+            [left, right],
+            baseline + 2. * GAP,
+            &mut bounds,
+            style,
+        ));
     }
     // The input title is optional presentation text. By default the
     // accessible name is a concise summary of the actual components.
@@ -416,6 +518,25 @@ fn potential_color(voltage: f64, highest: f64) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
+/// Match the inspector's three significant digits for paired readings.
+/// Full precision on both values can run across the neighbouring wire.
+fn reading(value: f64, unit: &str) -> String {
+    if value == 0.0 {
+        return format!("0 {unit}");
+    }
+    let Some((n, prefix)) = super::scaled_value(value) else {
+        return format!("{value:.2e} {unit}");
+    };
+    let factor = match n.abs() {
+        v if v >= 1000. => return format!("{value:.2e} {unit}"),
+        v if v >= 100. => 1.,
+        v if v >= 10. => 10.,
+        _ => 100.,
+    };
+    let rounded = (n * factor).round() / factor;
+    format!("{rounded} {prefix}{unit}")
+}
+
 fn measurement_summary(
     node: &plzdiagram_core::Node,
     voltage_v: Option<f64>,
@@ -424,8 +545,8 @@ fn measurement_summary(
     let kind = node.kind.as_str();
     if kind == "battery" {
         return [
-            voltage_v.map(|v| engineering_text(v, "V")),
-            current_a.map(|a| engineering_text(a.abs(), "A")),
+            voltage_v.map(|v| reading(v, "V")),
+            current_a.map(|a| reading(a.abs(), "A")),
         ]
         .into_iter()
         .flatten()
@@ -461,8 +582,8 @@ fn measurement_summary(
         return String::new();
     }
     [
-        voltage_v.map(|v| engineering_text(v, "V")),
-        current_a.map(|a| engineering_text(a, "A")),
+        voltage_v.map(|v| reading(v, "V")),
+        current_a.map(|a| reading(a, "A")),
     ]
     .into_iter()
     .flatten()
@@ -470,41 +591,162 @@ fn measurement_summary(
     .join(" · ")
 }
 
-fn measurement_annotation(
-    node: &plzdiagram_core::Node,
-    placement: &Placement<Point>,
-    voltage_v: Option<f64>,
-    current_a: Option<f64>,
-    bounds: &mut Bounds,
-    style: Style,
-) -> String {
-    let text = measurement_summary(node, voltage_v, current_a);
-    if text.is_empty() {
-        return String::new();
+/// Width in the desktop preview's system font, taken from DejaVu Sans, which is
+/// wider than the export font. Covers the characters readings are made of.
+fn preview_width(text: &str, font: f64) -> f64 {
+    let ems: f64 = text
+        .chars()
+        .map(|c| match c {
+            ' ' | '.' | '·' => 0.32,
+            '-' => 0.37,
+            'i' | 'l' => 0.28,
+            'm' | 'M' => 0.98,
+            'V' | 'A' | 'Ω' => 0.77,
+            _ => 0.64,
+        })
+        .sum();
+    ems * font
+}
+
+/// The values beside a part: right of an upright one, above a horizontal one.
+struct Reading {
+    text: String,
+    at: Point,
+    horizontal: bool,
+    font: f64,
+}
+
+impl Reading {
+    fn new(
+        node: &plzdiagram_core::Node,
+        placement: &Placement<Point>,
+        voltage_v: Option<f64>,
+        current_a: Option<f64>,
+        style: Style,
+    ) -> Option<Self> {
+        let text = measurement_summary(node, voltage_v, current_a);
+        if text.is_empty() {
+            return None;
+        }
+        let font = style.label * 0.8;
+        let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
+        let horizontal = x1 - x0 >= y1 - y0;
+        let at = if horizontal {
+            [(x0 + x1) / 2.0, y0 - GAP - style.label / 2.0 - font - 6.0]
+        } else {
+            [x1 + GAP, (y0 + y1) / 2.0 + font + 6.0]
+        };
+        Some(Self {
+            text,
+            at,
+            horizontal,
+            font,
+        })
     }
-    let font = style.label * 0.8;
-    let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
-    let horizontal = x1 - x0 >= y1 - y0;
-    let (anchor, x, y) = if horizontal {
-        (
-            "middle",
-            (x0 + x1) / 2.0,
-            y0 - GAP - style.label / 2.0 - font - 6.0,
-        )
-    } else {
-        ("start", x1 + GAP, (y0 + y1) / 2.0 + font + 6.0)
-    };
-    let width = label_width(&text) * font / LABEL_FONT;
-    let left = if horizontal { x - width / 2.0 } else { x };
-    bounds.add([left, y - font / 2.0]);
-    bounds.add([left + width, y + font / 2.0]);
-    format!(
-        r#"<text class="measurement" x="{}" y="{}" text-anchor="{anchor}" dominant-baseline="middle" font-family="sans-serif" font-size="{}" fill="currentColor" opacity="0.72" stroke="none">{}</text>"#,
-        num(x),
-        num(y),
-        num(font),
-        escape(&text)
-    )
+
+    /// The widest line centred on height `y` that stays clear of everything.
+    fn room(&self, y: f64, obstacles: &[[f64; 4]], readings: &[&Reading]) -> f64 {
+        let x = self.at[0];
+        let half = self.font / 2.0 + READING_CLEARANCE;
+        let mut room = f64::INFINITY;
+        for &[left, top, right, bottom] in obstacles {
+            if top >= y + half || bottom <= y - half {
+                continue;
+            }
+            if self.horizontal {
+                let distance = (left - x).max(x - right).max(0.0);
+                room = room.min(2.0 * (distance - READING_CLEARANCE));
+            } else if right > x {
+                room = room.min(left - READING_CLEARANCE - x);
+            }
+        }
+        // Neighbours in a row share the distance between their centres.
+        for other in readings.iter().filter(|other| {
+            self.horizontal && other.horizontal && (other.at[1] - y).abs() < self.font
+        }) {
+            let distance = (other.at[0] - x).abs();
+            let both =
+                preview_width(&self.text, self.font) + preview_width(&other.text, other.font);
+            if distance > 0.0 && both / 2.0 > distance - READING_CLEARANCE {
+                room = room.min(distance - READING_CLEARANCE);
+            }
+        }
+        room
+    }
+
+    /// One line when it fits. Otherwise voltage above current, narrowing a
+    /// line only if it is still too wide on its own.
+    fn draw(&self, obstacles: &[[f64; 4]], readings: &[&Reading], bounds: &mut Bounds) -> String {
+        let [x, y] = self.at;
+        let font = self.font;
+        let whole = self.text.as_str();
+        let lines = if preview_width(whole, font) <= self.room(y, obstacles, readings) {
+            vec![whole]
+        } else if let Some((voltage, current)) = whole.split_once(" · ") {
+            vec![voltage, current]
+        } else if let Some(value) = whole.strip_prefix("nominal ") {
+            vec!["nominal", value]
+        } else {
+            vec![whole]
+        };
+        let anchor = if self.horizontal { "middle" } else { "start" };
+        let last = lines.len() - 1;
+        let mut svg = String::new();
+        for (i, line) in lines.into_iter().enumerate() {
+            // Extra lines go away from the part's own label.
+            let step = if self.horizontal {
+                i as f64 - last as f64
+            } else {
+                i as f64
+            };
+            let y = y + step * font * 1.2;
+            let natural = preview_width(line, font);
+            let room = self.room(y, obstacles, readings);
+            // shortcut: never narrower than 60%, so crowded imported scenes stay
+            // legible but may overlap. Widen the layout pitch if that happens.
+            let squeeze = (natural > room).then(|| room.max(0.6 * natural));
+            let width = squeeze.unwrap_or(label_width(line) * font / LABEL_FONT);
+            let left = if self.horizontal { x - width / 2.0 } else { x };
+            bounds.add([left, y - font / 2.0]);
+            bounds.add([left + width, y + font / 2.0]);
+            let length = squeeze
+                .map(|w| {
+                    format!(
+                        r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
+                        num(w)
+                    )
+                })
+                .unwrap_or_default();
+            svg.push_str(&format!(
+                r#"<text class="measurement" x="{}" y="{}" text-anchor="{anchor}" dominant-baseline="middle" font-family="sans-serif" font-size="{}"{length} fill="currentColor" opacity="0.72" stroke="none">{}</text>"#,
+                num(x),
+                num(y),
+                num(font),
+                escape(line)
+            ));
+        }
+        svg
+    }
+}
+
+#[cfg(test)]
+mod reading_tests {
+    use super::{Bounds, Reading};
+
+    #[test]
+    fn a_line_too_wide_on_its_own_is_narrowed_to_the_gap() {
+        let reading = Reading {
+            text: "4.5 V · 4.5 mA".into(),
+            at: [0., 0.],
+            horizontal: false,
+            font: 10.,
+        };
+        let svg = reading.draw(&[[30., -20., 40., 40.]], &[], &mut Bounds(None));
+        // The voltage fits the 28 units before the obstacle; the current does not.
+        assert_eq!(svg.matches("<text").count(), 2);
+        assert_eq!(svg.matches("textLength").count(), 1);
+        assert!(svg.contains(r#"textLength="28" lengthAdjust"#));
+    }
 }
 
 fn current_arrow(

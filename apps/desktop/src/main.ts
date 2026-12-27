@@ -33,6 +33,7 @@ import {
   insertGround,
   insertParallelPart,
   insertSeriesPart,
+  labelHidesValue,
   measurementText,
   ohmLawText,
   outwardTextPlacement,
@@ -171,7 +172,7 @@ root.innerHTML = `
           <button id="export-svg" type="button" title="Save the rendered SVG">SVG</button>
           <button id="export-png" type="button" title="Save a PNG image">PNG</button>
           <button id="export-pdf" type="button" title="Save a vector PDF">PDF</button>
-          <button id="export-layout" type="button" title="Save the resolved layout JSON">JSON</button>
+          <button id="export-layout" type="button" title="Save layout data (positions and wire routes). Use Save to keep an editable copy.">Layout</button>
           <button id="copy-summary" type="button" title="Copy a plain-text circuit summary">Summary</button>
         </div>
       </section>
@@ -1353,8 +1354,11 @@ function renderInspector() {
       </label>
       <label class="label-field">
         <span>Label</span>
-        <input data-edit="label" value="${escapeHtml(node.label ?? "")}" placeholder="No label" />
+        <input data-edit="label" value="${escapeHtml(node.label ?? "")}" placeholder="No label"${
+          labelHidesValue(node) ? ' aria-describedby="label-hint"' : ""
+        } />
       </label>
+      ${labelHidesValue(node) ? `<p id="label-hint" class="label-hint">Shown instead of the value. Clear it to show the value.</p>` : ""}
       <div class="inspector-actions">
         ${
           !flowchart && kinds.includes(node.type)
@@ -1658,12 +1662,17 @@ function pathFilename(path: string) {
 }
 
 function useOpenedSpec(opened: SpecFile) {
-  setLinkedFile(opened.path, opened.source);
+  const path = opened.path ?? undefined;
+  setLinkedFile(path, path && opened.source);
   selectedNode = undefined;
   selectedWire = undefined;
   autoFit = true;
   loadDocument(opened.source);
-  showToast(`Opened ${pathFilename(opened.path)}`);
+  showToast(
+    path
+      ? `Opened ${pathFilename(path)}`
+      : "Opened the diagram inside a layout export. Save to keep an editable copy.",
+  );
 }
 
 async function openDocumentFile() {

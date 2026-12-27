@@ -2,8 +2,8 @@
   "domain": "electrical",
   "title": "Voltmeter across a resistor",
   "nodes": [
-    {"id": "B1", "type": "battery", "label": "9 V", "props": {"voltage_v": 9}},
-    {"id": "R1", "type": "resistor", "label": "R1 100 Ω", "props": {"resistance_ohm": 100}},
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 9}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 100}},
     {"id": "V1", "type": "voltmeter", "props": {"across": ["R1"]}}
   ],
   "edges": [

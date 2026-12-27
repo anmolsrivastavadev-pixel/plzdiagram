@@ -1,0 +1,22 @@
+{
+  "domain": "electrical",
+  "title": "Wheatstone bridge",
+  "nodes": [
+    {"id": "B1", "type": "battery", "props": {"voltage_v": 6}},
+    {"id": "R1", "type": "resistor", "props": {"resistance_ohm": 1000}},
+    {"id": "R2", "type": "resistor", "props": {"resistance_ohm": 1000}},
+    {"id": "R3", "type": "resistor", "props": {"resistance_ohm": 1000}},
+    {"id": "R4", "type": "resistor", "props": {"resistance_ohm": 1000}},
+    {"id": "R5", "type": "resistor", "props": {"resistance_ohm": 470}}
+  ],
+  "edges": [
+    {"from": "B1.positive", "to": "R1.a"},
+    {"from": "B1.positive", "to": "R2.a"},
+    {"from": "R1.b", "to": "R3.a"},
+    {"from": "R2.b", "to": "R4.a"},
+    {"from": "R1.b", "to": "R5.a"},
+    {"from": "R5.b", "to": "R2.b"},
+    {"from": "R3.b", "to": "B1.negative"},
+    {"from": "R4.b", "to": "B1.negative"}
+  ]
+}
