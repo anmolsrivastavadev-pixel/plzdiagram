@@ -102,6 +102,14 @@ export function issueRange(source: string, pointer: string): TextRange | undefin
   return done.range;
 }
 
+/** The inspector field a node issue is about: a property name, or the node's own id, type or label. */
+export function issueField(pointer: string): { prop: string } | { edit: string } | undefined {
+  const [, nodes, , key, prop] = pointer.split("/");
+  if (nodes !== "nodes" || !key) return undefined;
+  if (key !== "props") return { edit: key === "type" ? "kind" : key };
+  return prop ? { prop: prop.replace(/~1/g, "/").replace(/~0/g, "~") } : undefined;
+}
+
 export function parseSpec(source: string): DiagramSpec | undefined {
   try {
     const value = JSON.parse(source) as unknown;

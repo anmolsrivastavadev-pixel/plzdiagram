@@ -66,7 +66,7 @@ import {
 import { DocumentHistory } from "./history";
 import type { ResolvedLayout } from "./generated/layout";
 import type { DiagramSpec } from "./generated/spec";
-import { counts, displayJson, findNode, formatSpec, issueRange, parseSpec } from "./spec";
+import { counts, displayJson, findNode, formatSpec, issueField, issueRange, parseSpec } from "./spec";
 
 type IssueItem = Issue & { source: "validation" | "layout" };
 
@@ -773,7 +773,10 @@ function revealIssue(issue: IssueItem) {
   const match = issue.path.match(/^\/nodes\/(\d+)/);
   const index = match?.[1] === undefined ? undefined : Number(match[1]);
   const node = index === undefined ? undefined : latestSpec?.nodes[index];
-  if (node) selectNode(node.id);
+  if (node) {
+    selectNode(node.id);
+    scrollToIssueField(issue.path);
+  }
   const edge = issue.path.match(/^\/edges\/(\d+)/)?.[1];
   if (latestSpec?.domain === "flowchart" && edge !== undefined && latestSpec.edges?.[Number(edge)]) {
     selectWire(Number(edge));
@@ -787,6 +790,17 @@ function revealIssue(issue: IssueItem) {
   const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight) || 18;
   editor.scrollTop = Math.max(0, (line - 4) * lineHeight);
   updateCursor();
+}
+
+function scrollToIssueField(path: string) {
+  const field = issueField(path);
+  if (!field) return;
+  const control = inspector.querySelector(
+    "prop" in field ? `[data-prop="${CSS.escape(field.prop)}"]` : `[data-edit="${CSS.escape(field.edit)}"]`,
+  );
+  // Unknown properties and types have no control: show the raw JSON or the type badge.
+  const target = control?.closest("label") ?? inspector.querySelector("prop" in field ? "pre" : ".component-type");
+  target?.scrollIntoView({ block: "center" });
 }
 
 function selectNode(id: string | undefined) {
