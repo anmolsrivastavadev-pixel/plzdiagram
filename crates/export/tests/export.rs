@@ -122,6 +122,25 @@ fn flowchart_exports_use_the_shared_formats() {
 }
 
 #[test]
+fn math_exports_use_the_shared_formats() {
+    let spec = serde_json::from_str(include_str!("../../../examples/math/triangle.json")).unwrap();
+    let scene = plzdiagram_domains::math::layout::layout(&spec).unwrap();
+    let options = ExportOptions::default();
+    let svg = options.export(&scene, Svg).unwrap();
+    assert_eq!(
+        String::from_utf8(svg.clone()).unwrap(),
+        include_str!("../../../examples/math/triangle.svg").replace("\r\n", "\n")
+    );
+    let png = options.export(&scene, Png).unwrap();
+    assert!(Pixmap::decode_png(&png).unwrap().width() > 0);
+    assert!(options.export(&scene, Pdf).unwrap().starts_with(b"%PDF-"));
+    // Coordinates survive a round trip through layout JSON.
+    let json = options.export(&scene, LayoutJson).unwrap();
+    let restored: ResolvedLayout = serde_json::from_slice(&json).unwrap();
+    assert_eq!(options.export(&restored, Svg).unwrap(), svg);
+}
+
+#[test]
 fn vector_page_uses_points_and_fixed_margins() {
     let options = ExportOptions {
         canvas: Canvas {

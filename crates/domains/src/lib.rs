@@ -81,9 +81,10 @@ fn unsupported_domain(domain: &str) -> Issue {
         path: "/domain".into(),
         message: format!("No renderer for '{domain}'."),
         hint: format!(
-            "Use a domain that has a renderer: {}, {}.",
+            "Use a domain that has a renderer: {}, {}, {}.",
             electrical::DOMAIN.id,
-            flowchart::DOMAIN.id
+            flowchart::DOMAIN.id,
+            math::DOMAIN.id
         ),
     }
 }
@@ -119,6 +120,9 @@ pub fn render_svg_with_options(
             0.0,
             options,
         ),
+        domain if domain == math::DOMAIN.id => {
+            math::svg::draw_with_options(&resolved, &crate::svg::Canvas::default(), 0.0, options)
+        }
         domain => return Err(vec![unsupported_domain(domain)]),
     }
     .map(String::into_bytes)
@@ -155,7 +159,6 @@ mod tests {
             BUILTINS.map(|domain| domain.id),
             ["flowchart", "electrical", "math"]
         );
-        assert!(math::DOMAIN.engine.is_none());
         for (builtin, example, kind) in [
             (
                 flowchart::DOMAIN,
@@ -166,6 +169,11 @@ mod tests {
                 electrical::DOMAIN,
                 include_str!("../../../examples/electrical/series-loop.json"),
                 "battery",
+            ),
+            (
+                math::DOMAIN,
+                include_str!("../../../examples/math/triangle.json"),
+                "point",
             ),
         ] {
             let engine = builtin.engine.unwrap();
@@ -184,7 +192,7 @@ mod tests {
             spec.edges[0].to = "missing".into();
             assert_eq!(engine.validate(&spec)[0].code, "unknown_node");
             assert_eq!(engine.layout(&spec).unwrap_err()[0].path, "/edges/0/to");
-            spec.domain = "math".into();
+            spec.domain = "example".into();
             for issue in [engine.validate(&spec), engine.layout(&spec).unwrap_err()] {
                 assert_eq!(issue[0].path, "/domain");
                 assert!(issue[0].hint.contains(builtin.id));
@@ -206,14 +214,11 @@ mod tests {
     fn unregistered_domains_keep_structural_validation() {
         let mut spec: DiagramSpec =
             serde_json::from_str(include_str!("../../../examples/hello.json")).unwrap();
-        for name in ["example", "math"] {
-            spec.domain = name.into();
-            assert!(validate(&spec).is_empty());
-            assert_eq!(
-                resolve_layout(&spec).unwrap_err()[0].code,
-                "unsupported_domain"
-            );
-        }
+        assert!(validate(&spec).is_empty());
+        assert_eq!(
+            resolve_layout(&spec).unwrap_err()[0].code,
+            "unsupported_domain"
+        );
         spec.edges[0].from = "missing".into();
         assert_eq!(validate(&spec)[0].path, "/edges/0/from");
     }

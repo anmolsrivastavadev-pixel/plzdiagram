@@ -103,4 +103,4 @@ Usage, file and conversion errors use stderr and exit 2.
   routes. Canvas and label coordinates are computed during drawing and have
   no fields in the schema. Use the embedded `spec` to recover input.
   Both 2D and 3D layouts can be serialized from Rust. Drawing currently
-  supports 2D electrical and flowchart scenes.
+  supports 2D electrical, flowchart and math scenes.

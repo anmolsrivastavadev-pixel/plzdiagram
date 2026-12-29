@@ -28,4 +28,5 @@ electrical/symbols/voltmeter.json 53eac8392abdd844 e63ad87ee7a843b5
 electrical/voltage-divider.json ea90048377982b13 ab974e978f91d85d
 electrical/wheatstone-bridge.json 7138dede9407a107 f0586eaa4aa6c08d
 flowchart/review-loop.json cda86ae41ea597d2 6e7bd33a944e2e3c
-hello.json 7cb33773850d34c0 b618331e9436acd2
+hello.json 7cb33773850d34c0 9ed512e0ccffcdec
+math/triangle.json 000374a1660eed9b f8334998f440a1c0

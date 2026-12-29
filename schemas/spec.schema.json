@@ -55,6 +55,18 @@
       "then": {
         "$ref": "#/$defs/FlowchartSpec"
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "domain": {
+            "const": "math"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/MathSpec"
+      }
     }
   ],
   "required": [
@@ -781,6 +793,113 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/FlowchartNode"
+          }
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "$ref": "#/$defs/Version",
+          "default": "0.1-draft"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "nodes"
+      ]
+    },
+    "MathPoint": {
+      "description": "A point with Cartesian coordinates. Connect whole points with straight segments.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "maximum": 1000000000.0,
+              "minimum": -1000000000.0
+            },
+            "y": {
+              "type": "number",
+              "maximum": 1000000000.0,
+              "minimum": -1000000000.0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "point"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "props"
+      ]
+    },
+    "MathSpec": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "enum": [
+            "math"
+          ]
+        },
+        "edges": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to"
+            ]
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MathPoint"
           }
         },
         "title": {

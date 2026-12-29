@@ -28,16 +28,16 @@
 
 An agent describes the parts of a diagram and how they connect. The goal of
 `plzdiagram` is to turn those instructions into a deterministic layout that
-a desktop viewer or another application can draw. The agent handles prompts
-and retries outside the project.
+a desktop viewer or another application can draw. Agents can send JSON directly.
+The CLI also accepts a limited set of English descriptions offline. The caller handles retries.
 
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references, electrical pins, properties,
 meter wiring, nominal DC circuit checks, and flowchart node types, properties
 and transition rules. Nominal physics problems are diagnostics: a structurally
 valid circuit still lays out and renders while they are shown.
-The Rust core lays out series-parallel circuits, five-resistor Wheatstone bridges
-and layered flowcharts. It exports SVG, PNG, vector PDF and resolved layout JSON. The `plz`
+The Rust core lays out series-parallel circuits, five-resistor Wheatstone bridges,
+layered flowcharts and Cartesian point diagrams. It exports SVG, PNG, vector PDF and resolved layout JSON. The `plz`
 CLI saves named diagrams and supports all four formats through the same Rust code. The desktop
 app renders electrical circuits and flowcharts with a JSON editor, examples,
 diagnostics, pan/zoom, autosave, native file actions and SVG/PNG/PDF/layout
@@ -52,7 +52,7 @@ are hand-written interface examples.
 | Location | Responsibility |
 | --- | --- |
 | [Rust core](crates/core/src) | Input and layout types, common validation, domain and export interfaces |
-| [Built-in domains](crates/domains/src) | Registered electrical and flowchart engines, validation, schema generation, layout and SVG drawing |
+| [Built-in domains](crates/domains/src) | Registered electrical, flowchart and math engines, validation, schema generation, layout and SVG drawing |
 | [Export](crates/export) | Rust `render` command, encoders and file output |
 | [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plz` and `plzdiagram` commands in one wheel |
 | [Desktop app](apps/desktop) | Tauri 2 multi-domain studio, TypeScript viewer interfaces and Vite build |
@@ -164,17 +164,22 @@ After `uv sync`, activate the virtual environment or prefix each command with
 ```mermaid
 flowchart TD
     entry["plz"] --> manage["Manage diagrams"]
-    manage --> new["new NAME [--domain DOMAIN | --from SPEC]"]
+    manage --> new["new NAME [--domain DOMAIN | --from SPEC | --prompt TEXT]"]
     manage --> select["use NAME"]
     manage --> list["list"]
     new --> active["Active diagram"]
     select --> active
     list --> names["Names with * beside the active one"]
+    entry --> catalog["catalog [TYPE] [--domain DOMAIN] [--json]"]
+    entry --> prompt["prompt TEXT [-o FILE]"]
     entry --> target["-d NAME or --diagram NAME"]
     active --> work{"Choose a command"}
     target --> work
     work --> add["add ID TYPE [--label TEXT] [--props JSON]"]
     work --> wire["connect FROM TO [--label TEXT]"]
+    work --> change["edit, rename, remove, disconnect"]
+    change --> save
+    work --> history["undo or redo"]
     work --> show["show"]
     show --> json["JSON spec on stdout"]
     add --> save["Rust validates before saving"]
@@ -200,12 +205,27 @@ command. Choose a new path or a writable regular file. The command refuses
 symbolic links, the input file and the workspace database. On Unix it keeps an
 existing file’s permissions and uses the usual creation mask for new files.
 
-Electrical circuits and flowcharts support the same output formats.
+Circuits, flowcharts and coordinate diagrams support the same output formats.
 Use `-o` with a `.svg`, `.png`, `.pdf` or `.layout.json` file to select the format.
 A plain `.json` output also contains the resolved layout. Use `show` for the
 original named spec. Standard output and extensionless paths default to SVG.
 Pass `--format svg|png|pdf|json` to override the extension or choose a format
 for standard output.
+
+#### Start with a short English description
+
+```sh
+plz prompt "Draw a 9V battery connected to a 470 ohm resistor and a red LED in series"
+plz prompt "Flowchart: Draft -> Review -> Publish" -o review.svg
+plz new pair --prompt "A 9V battery and two 100 ohm resistors in parallel"
+plz show
+```
+
+`prompt` prints a JSON spec by default. With `-o` it renders directly, so a
+`.json` output file contains the resolved layout. Use `new NAME --prompt` to
+keep an editable diagram. Parsing runs locally using a fixed set of phrases
+for circuits and linear flowcharts. See [supported prompts](docs/prompts.md)
+for examples and limits. Use JSON for other requests.
 
 #### Build a circuit in short steps
 
@@ -236,6 +256,45 @@ plz use lamp
 plz --diagram second render --output second.svg
 ```
 
+#### Find components and edit a saved diagram
+
+Run `plz catalog` to see the built-in types. Narrow the results by domain or
+type, and add `--json` for programs. These commands work outside a workspace.
+
+```sh
+plz catalog --domain electrical
+plz catalog led --json
+plz catalog --domain flowchart
+```
+
+Continue with the lamp above. Each successful edit is saved immediately.
+
+```sh
+plz use lamp
+plz edit R --props '{"resistance_ohm":680,"power_w":0.5}' --label "Limiter"
+plz edit R --props '{"power_w":null}'
+plz rename R R1
+plz disconnect R1.b D.anode
+plz undo
+plz remove D
+plz undo
+plz redo
+plz undo
+plz render -o revised.svg
+```
+
+- `edit` merges properties. Set a property to `null` to remove it.
+- `rename` updates edge endpoints and voltmeter measurement lists.
+- `disconnect` uses the stored endpoint order. Use `--label TEXT` when multiple
+  labels match the endpoints, or `--label ""` for an unlabeled edge.
+  Identical matches are removed together.
+- `remove` deletes a node and its incident edges. When a voltmeter measures
+  that part, update or remove the meter first.
+- `undo` and `redo` persist separately for each diagram, including across CLI
+  invocations. A new edit clears that diagram’s redo history. Failed edits and
+  unchanged values preserve it. For example, `plz -d lamp undo` leaves the
+  active diagram selection alone.
+
 #### Build a flowchart in short steps
 
 ```sh
@@ -255,6 +314,18 @@ between runs. `new` creates and selects a fresh name. `use` switches to an
 existing name. In separate terminals, pass `-d NAME` before a command to
 work on a specific diagram without changing the selection. Use `show` to
 export the JSON for sharing or version control.
+
+#### Plot points and line segments
+
+```sh
+plz new plot --domain math
+plz add A point --props '{"x":-2,"y":1}'
+plz add B point --props '{"x":3,"y":4}'
+plz connect A B --label "AB"
+plz render -o plot.svg
+```
+
+See the [math input guide](schemas/math.md) and [triangle example](examples/math/triangle.json).
 
 #### Send a whole diagram in one process
 
@@ -359,14 +430,13 @@ implemented domain exposes its catalog, validator and layout through
 `Builtin::engine`. Validation still checks IDs and references for unknown
 domains. Layout requires a registered engine.
 
-Electrical and flowchart rendering are built. Math waits until those domains
-are settled.
+All three domains support CLI rendering. Desktop editing covers circuits and flowcharts.
 
 | Domain | Scope |
 | --- | --- |
 | Electrical | Typed components, labeled pins and orthogonal wires |
 | Flowchart | Directed processes, decisions, labeled transitions and layered layout |
-| Math | Graphs, geometric constructions and coordinate planes (planned) |
+| Math | Cartesian points and line segments. Function plots and geometric constructions are planned. |
 
 ## License
 

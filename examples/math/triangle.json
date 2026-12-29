@@ -1,0 +1,14 @@
+{
+  "domain": "math",
+  "title": "Right triangle",
+  "nodes": [
+    {"id": "A", "type": "point", "label": "A(-2, -3)", "props": {"x": -2, "y": -3}},
+    {"id": "B", "type": "point", "label": "B(4, -3)", "props": {"x": 4, "y": -3}},
+    {"id": "C", "type": "point", "label": "C(4, 5)", "props": {"x": 4, "y": 5}}
+  ],
+  "edges": [
+    {"from": "A", "to": "B", "label": "6"},
+    {"from": "B", "to": "C", "label": "8"},
+    {"from": "A", "to": "C", "label": "10"}
+  ]
+}

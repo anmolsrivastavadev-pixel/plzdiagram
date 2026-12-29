@@ -9,7 +9,7 @@ use std::{
 pub use plzdiagram_core::{ExportFormat, Exporter};
 use plzdiagram_core::{Issue, ResolvedLayout};
 pub use plzdiagram_domains::svg::{Canvas, DrawingOptions};
-use plzdiagram_domains::{electrical, flowchart};
+use plzdiagram_domains::{electrical, flowchart, math};
 use resvg::{tiny_skia, usvg};
 use same_file::Handle;
 
@@ -115,13 +115,20 @@ impl ExportOptions {
                 self.pdf_margin * 96.0 / 72.0,
                 options,
             ),
+            domain if domain == math::DOMAIN.id => math::svg::draw_with_options(
+                layout,
+                &self.canvas,
+                self.pdf_margin * 96.0 / 72.0,
+                options,
+            ),
             domain => {
                 return Err(ExportError::Diagram(Issue {
                     code: "unsupported_domain",
                     path: "/spec/domain".into(),
                     message: format!("No drawing renderer for '{domain}'."),
-                    hint: "Export resolved JSON or select the electrical or flowchart domain."
-                        .into(),
+                    hint:
+                        "Export resolved JSON or select the electrical, flowchart or math domain."
+                            .into(),
                 }));
             }
         }

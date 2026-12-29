@@ -10,20 +10,6 @@ LOOP = EXAMPLES / "electrical/series-loop.json"
 FLOWCHART = EXAMPLES / "flowchart/review-loop.json"
 
 
-@pytest.fixture
-def plz(tmp_path):
-    def run(*args, data=None, status=0):
-        result = subprocess.run(
-            ["plz", *args], cwd=tmp_path, input=data, capture_output=True, check=False
-        )
-        assert result.returncode == status, (result.stdout, result.stderr)
-        if status == 2:
-            assert result.stderr and not result.stdout
-        return result.stdout
-
-    return run
-
-
 def test_switch_and_edit(plz):
     plz("new", "loop", "--domain", "electrical")
     plz("add", "B", "battery", "--props", '{"voltage_v":9}')
@@ -249,3 +235,65 @@ def test_large_agent_graph(plz):
     assert json.loads(plz("validate", "-", data=data)) == []
     plz("new", "big", "--from", "-", data=data)
     assert json.loads(plz("show")) == graph
+
+
+def test_history_preserves_original_bytes_and_selection(plz):
+    plz("new", "lamp", "--from", LOOP)
+    seed = plz("show")
+    plz("rename", "R1", "load")
+    renamed = plz("show")
+    plz("edit", "load", "--label", "Test")
+    edited = plz("show")
+    plz("new", "other")
+    plz("add", "B", "battery")
+    for action, expected in [
+        ("undo", renamed),
+        ("undo", seed),
+        ("redo", renamed),
+        ("redo", edited),
+    ]:
+        plz("-d", "lamp", action)
+        assert plz("-d", "lamp", "show") == expected
+        assert json.loads(plz("show"))["nodes"] == [{"id": "B", "type": "battery"}]
+    plz("undo")
+    assert json.loads(plz("show"))["nodes"] == []
+    plz("undo", status=2)
+    plz("use", "lamp")
+    plz("redo", status=2)
+    assert plz("show") == edited
+
+
+def test_history_branches_only_after_real_changes(plz):
+    plz("new", "chart", "--domain", "flowchart")
+    plz("add", "a", "process", "--label", "A")
+    plz("add", "b", "end")
+    plz("connect", "a", "b")
+    connected = plz("show")
+    plz("undo")
+    plz("connect", "a", "missing", status=1)
+    plz("remove", "missing", status=2)
+    plz("edit", "a", "--label", "A")
+    plz("redo")
+    assert plz("show") == connected
+    plz("remove", "b")
+    plz("undo")
+    assert plz("show") == connected
+    plz("disconnect", "a", "b")
+    plz("redo", status=2)
+    assert json.loads(plz("show"))["edges"] == []
+    plz("undo")
+    assert plz("show") == connected
+
+
+def test_catalog_is_available_outside_a_workspace(plz, tmp_path):
+    assert b"resistance_ohm" in plz("catalog", "resistor")
+    (led,) = json.loads(plz("catalog", "led", "--json"))
+    assert led["ports"] == ["anode", "cathode"]
+    assert "red" in led["properties"]["color"]
+    flow = json.loads(plz("catalog", "--domain", "flowchart", "--json"))
+    assert {node["kind"] for node in flow} == {"start", "end", "process", "decision"}
+    (point,) = json.loads(plz("catalog", "--domain", "math", "--json"))
+    assert point["kind"] == "point" and set(point["properties"]) == {"x", "y"}
+    plz("catalog", "missing", status=2)
+    plz("-d", "example", "catalog", status=2)
+    assert not (tmp_path / ".plz").exists()
