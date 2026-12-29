@@ -1,3 +1,5 @@
+mod catalog;
+
 use plzdiagram_core::DiagramSpec;
 use plzdiagram_domains::{resolve_layout, validate, validate_edit};
 use plzdiagram_export::{ExportError, ExportFormat, ExportOptions, Exporter};
@@ -62,8 +64,14 @@ fn process_json<'py>(
     Ok((issues.is_empty(), PyBytes::new(py, &json)))
 }
 
+#[pyfunction]
+fn catalog_json() -> PyResult<String> {
+    serde_json::to_string(&catalog::entries()).map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(catalog_json, m)?)?;
     m.add_function(wrap_pyfunction!(process_json, m)?)?;
     m.add_function(wrap_pyfunction!(validate_json, m)?)
 }

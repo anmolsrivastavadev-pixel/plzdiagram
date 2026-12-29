@@ -6,7 +6,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import _native
+from . import _native, edits
 
 DATABASE = Path(".plz/diagrams.db")
 
@@ -16,7 +16,7 @@ def run(args, seed=None):
     try:
         with closing(sqlite3.connect(DATABASE)) as db, db:
             # Lock before reading on edits so concurrent commands cannot lose updates.
-            if args.command in ("new", "use", "add", "connect"):
+            if args.command not in ("list", "show", "validate", "render"):
                 db.execute("BEGIN IMMEDIATE")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS diagrams "
@@ -73,22 +73,47 @@ def execute(db, args, seed):
     if args.command in ("validate", "render"):
         return data, DATABASE
 
-    spec = json.loads(data)
-    if args.command == "add":
-        item = {"id": args.id, "type": args.type}
-        if args.props is not None:
-            item["props"] = json.loads(args.props)
-        spec["nodes"].append(item)
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS history ("
+        "name TEXT NOT NULL, stack TEXT NOT NULL, step INTEGER NOT NULL, "
+        "spec BLOB NOT NULL, PRIMARY KEY (name, stack, step)) WITHOUT ROWID"
+    )
+    if args.command in ("undo", "redo"):
+        stack = args.command
+        row = db.execute(
+            "SELECT step, spec FROM history WHERE name = ? AND stack = ? "
+            "ORDER BY step DESC LIMIT 1",
+            (name, stack),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"nothing to {stack} for diagram {name!r}")
+        step, updated = row
+        db.execute(
+            "DELETE FROM history WHERE name = ? AND stack = ? AND step = ?",
+            (name, stack, step),
+        )
+        push(db, name, "redo" if stack == "undo" else "undo", data)
     else:
-        item = {"from": args.start, "to": args.end}
-        spec.setdefault("edges", []).append(item)
-    if args.label is not None:
-        item["label"] = args.label
-    data = json.dumps(spec, ensure_ascii=False, separators=(",", ":")).encode()
-    if not valid(data, editing=True):
-        return 1
-    db.execute("UPDATE diagrams SET spec = ? WHERE name = ?", (data, name))
+        spec = json.loads(data)
+        edits.apply(spec, args)
+        updated = json.dumps(spec, ensure_ascii=False, separators=(",", ":")).encode()
+        if not valid(updated, editing=True):
+            return 1
+        if spec == json.loads(data):
+            return 0
+        db.execute("DELETE FROM history WHERE name = ? AND stack = 'redo'", (name,))
+        push(db, name, "undo", data)
+    db.execute("UPDATE diagrams SET spec = ? WHERE name = ?", (updated, name))
     return 0
+
+
+def push(db, name, stack, data):
+    db.execute(
+        "INSERT INTO history(name, stack, step, spec) "
+        "SELECT ?, ?, COALESCE(MAX(step), 0) + 1, ? FROM history "
+        "WHERE name = ? AND stack = ?",
+        (name, stack, data, name, stack),
+    )
 
 
 def valid(data, *, editing=False):

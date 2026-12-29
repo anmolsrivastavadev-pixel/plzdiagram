@@ -1,10 +1,11 @@
 import argparse
+import json
 import os
 import stat
 import sys
 from pathlib import Path
 
-from . import _native
+from . import _native, edits
 
 
 def parse_args(argv):
@@ -18,21 +19,25 @@ def parse_args(argv):
     new = commands.add_parser("new", help="create and select a diagram")
     new.add_argument("name")
     source = new.add_mutually_exclusive_group()
-    source.add_argument("--domain", default="electrical")
+    source.add_argument(
+        "--domain", default="electrical", help="electrical (default), flowchart or math"
+    )
     source.add_argument("--from", dest="spec", help="start from a JSON file, JSON or -")
     use = commands.add_parser("use", help="switch the active diagram")
     use.add_argument("name")
     commands.add_parser("list", help="list diagrams (* marks the active one)")
     commands.add_parser("show", help="print the diagram as JSON")
-    add = commands.add_parser("add", help="add a node")
-    add.add_argument("id")
-    add.add_argument("type")
-    add.add_argument("--label")
-    add.add_argument("--props", help="JSON object of component properties")
-    connect = commands.add_parser("connect", help="add an edge between IDs or ID.port")
-    connect.add_argument("start", metavar="FROM")
-    connect.add_argument("end", metavar="TO")
-    connect.add_argument("--label")
+    edits.register(commands)
+    commands.add_parser("undo", help="reverse the last edit to this diagram")
+    commands.add_parser("redo", help="restore the last undone edit")
+    catalog = commands.add_parser(
+        "catalog", help="browse component types, ports and properties"
+    )
+    catalog.add_argument("kind", nargs="?", help="show one type, such as resistor")
+    catalog.add_argument("--domain", help="limit results to one diagram domain")
+    catalog.add_argument(
+        "--json", action="store_true", help="output machine-readable JSON"
+    )
     check = commands.add_parser("validate", help="print processor issues as JSON")
     render = commands.add_parser("render", help="export a supported diagram")
     for command in (check, render):
@@ -50,7 +55,7 @@ def parse_args(argv):
         argv = ["render", *argv]
     args = parser.parse_args(argv or ["-h"])
     has_spec = getattr(args, "spec", None) is not None
-    manages = args.command in ("new", "use", "list")
+    manages = args.command in ("new", "use", "list", "catalog")
     if args.diagram is not None and (manages or has_spec):
         parser.error("--diagram needs an edit, show, validate or render without SPEC")
     return args
@@ -111,9 +116,34 @@ def process(data, render=False, output=None, source=None, output_format=None):
     return int(not ok)
 
 
+def print_catalog(args):
+    entries = [
+        item
+        for item in json.loads(_native.catalog_json())
+        if (args.kind is None or item["kind"] == args.kind)
+        and (args.domain is None or item["domain"] == args.domain)
+    ]
+    if not entries:
+        raise ValueError("no matching component. Run plz catalog to see all types.")
+    if args.json:
+        print(json.dumps(entries, indent=2))
+        return
+    for item in entries:
+        ports = ", ".join(item["ports"])
+        print(
+            f"{item['domain']}: {item['kind']}"
+            + (f"  (ports: {ports})" if ports else "")
+        )
+        for key, rule in item["properties"].items():
+            print(f"  {key}: {', '.join(rule) if isinstance(rule, list) else rule}")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     try:
+        if args.command == "catalog":
+            print_catalog(args)
+            return 0
         if args.command in ("validate", "render") and args.spec is not None:
             data, path = read_spec(args.spec)
         else:
