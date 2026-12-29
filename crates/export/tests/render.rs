@@ -29,7 +29,7 @@ fn render_preserves_input_and_reports_failures() {
     assert!(original.starts_with("<svg "));
     for (text, code, path) in [
         (
-            example.replace("electrical", "math"),
+            example.replace("electrical", "example"),
             "unsupported_domain",
             "/domain",
         ),

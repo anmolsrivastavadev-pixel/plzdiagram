@@ -7,6 +7,7 @@ use plzdiagram_domains::{
         catalog::{Argument, PARTS},
     },
     flowchart::{DOMAIN as FLOWCHART_DOMAIN, ID_PATTERN as FLOWCHART_ID_PATTERN, KINDS},
+    math,
 };
 use schemars::{
     Schema, schema_for,
@@ -100,6 +101,36 @@ fn input_schema() -> Schema {
         "required": spec["required"]
     });
 
+    let mut plane = spec["properties"].clone();
+    plane["domain"] = json!({"enum": [math::DOMAIN.id]});
+    plane["nodes"]["items"] = json!({"$ref": "#/$defs/MathPoint"});
+    plane["edges"]["items"] = spec["$defs"]["Edge"].clone();
+    for key in ["from", "to"] {
+        plane["edges"]["items"]["properties"][key]["pattern"] = json!(ID_PATTERN);
+    }
+    let mut point = spec["$defs"]["Node"].clone();
+    point["description"] =
+        json!("A point with Cartesian coordinates. Connect whole points with straight segments.");
+    point["properties"]["id"]["pattern"] = json!(ID_PATTERN);
+    point["properties"]["type"]["enum"] = json!(math::KINDS);
+    point["required"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!("props"));
+    let mut coords =
+        json!({"type": "object", "required": math::COORDINATES, "additionalProperties": false});
+    for key in math::COORDINATES {
+        coords["properties"][key] = json!({
+            "type": "number", "minimum": -math::MAX_COORDINATE, "maximum": math::MAX_COORDINATE
+        });
+    }
+    point["properties"]["props"] = coords;
+    spec["$defs"]["MathPoint"] = point;
+    spec["$defs"]["MathSpec"] = json!({
+        "type": "object", "properties": plane, "additionalProperties": false,
+        "required": spec["required"]
+    });
+
     spec.insert(
         "allOf".into(),
         json!([
@@ -110,6 +141,10 @@ fn input_schema() -> Schema {
             {
                 "if": {"properties": {"domain": {"const": FLOWCHART_DOMAIN.id}}},
                 "then": {"$ref": "#/$defs/FlowchartSpec"}
+            },
+            {
+                "if": {"properties": {"domain": {"const": math::DOMAIN.id}}},
+                "then": {"$ref": "#/$defs/MathSpec"}
             }
         ]),
     );

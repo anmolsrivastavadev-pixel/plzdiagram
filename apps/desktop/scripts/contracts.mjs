@@ -17,6 +17,7 @@ const { $defs } = JSON.parse(await readFile("../../schemas/spec.schema.json", "u
 for (const [definition, typeName, fileName] of [
   ["ElectricalSpec", "ElectricalSpec", "electrical"],
   ["FlowchartSpec", "FlowchartSpec", "flowchart"],
+  ["MathSpec", "MathSpec", "math"],
 ]) {
   const types = await compile({ ...$defs[definition], $defs }, typeName, {
     unknownAny: true,
