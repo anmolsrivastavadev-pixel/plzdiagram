@@ -44,6 +44,7 @@ import {
   propertyDisplayName,
   propertyInputValue,
   quickFixForIssue,
+  rejectedPropertyText,
   readAfterReplacement,
   removeFlowchartNode,
   removeTransition,
@@ -543,6 +544,10 @@ function updateDocumentState() {
     documentState.textContent = "Valid JSON";
     documentState.className = "ok-text";
   }
+  if (latestSpec && rejectedEdits().length) {
+    documentState.textContent += " · edit not applied";
+    documentState.className = "error-text";
+  }
 
   revertButton.disabled =
     !documentPath || savedFileSource === undefined || editor.value === savedFileSource;
@@ -767,6 +772,58 @@ function issueElements(items: IssueItem[], errors: CommandError[]) {
     }
     issuesElement.append(card);
   }
+}
+
+function rejectedEdits() {
+  return [...inspector.querySelectorAll<HTMLElement>(".edit-error:not(:empty)")];
+}
+
+// Lists rejected inspector edits in the Issues panel, which otherwise only covers the applied spec.
+function showRejectedEdits() {
+  const errors = rejectedEdits();
+  issuesElement.querySelectorAll(".rejected-edit").forEach((card) => card.remove());
+  const empty = issuesElement.querySelector<HTMLElement>(".issue-empty");
+  if (empty) empty.hidden = errors.length > 0;
+  issuesElement.prepend(...errors.map((error) => {
+    const card = document.createElement("div");
+    card.className = "issue-card rejected-edit";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "issue-open";
+    button.innerHTML = `
+      <span class="issue-meta"><strong>Edit not applied</strong></span>
+      <span class="issue-message">${escapeHtml(error.textContent ?? "")}</span>
+    `;
+    button.addEventListener("click", () => {
+      const fields = [...inspector.querySelectorAll<HTMLElement>(`[aria-describedby="${error.id}"]`)];
+      (fields.find((field) => field.ariaInvalid) ?? fields[0])?.focus();
+    });
+    card.append(button);
+    return card;
+  }));
+  issueCount.textContent = String(issuesElement.querySelectorAll(".issue-card, .error-card").length);
+  updateDocumentState();
+}
+
+function clearFieldError(field: HTMLElement) {
+  if (!field.hasAttribute("aria-invalid")) return;
+  field.removeAttribute("aria-invalid");
+  field.removeAttribute("aria-describedby");
+  field.closest("label")!.nextElementSibling!.remove();
+  showRejectedEdits();
+}
+
+function rejectField(field: HTMLElement, message: string) {
+  // Outside the label, so the message describes the field instead of joining its name.
+  const error = document.createElement("p");
+  error.id = `${field.dataset.prop ?? field.dataset.edit}-error`;
+  error.className = "edit-error error-text";
+  error.setAttribute("role", "alert");
+  error.textContent = message;
+  field.closest("label")!.after(error);
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", error.id);
+  showRejectedEdits();
 }
 
 function revealIssue(issue: IssueItem) {
@@ -1174,23 +1231,23 @@ function transitionForm(index?: number): string {
       <h2>${edge ? "Edit transition" : "New transition"}</h2>
       <label class="property-field">
         <span>From</span>
-        <select name="from" required>
+        <select name="from" aria-describedby="transition-error" required>
           <option value="">Choose a node</option>
           ${options(edge?.from ?? selectedNode)}
         </select>
       </label>
       <label class="property-field">
         <span>To</span>
-        <select name="to" required>
+        <select name="to" aria-describedby="transition-error" required>
           <option value="">Choose a node</option>
           ${options(edge?.to)}
         </select>
       </label>
       <label class="property-field">
         <span>Label</span>
-        <input name="label" value="${escapeHtml(edge?.label ?? "")}" placeholder="Optional" />
+        <input name="label" aria-describedby="transition-error" value="${escapeHtml(edge?.label ?? "")}" placeholder="Optional" />
       </label>
-      <div class="error-text" role="alert"></div>
+      <div id="transition-error" class="edit-error error-text" role="alert"></div>
       <button class="primary" type="submit">${edge ? "Apply changes" : "Add transition"}</button>
       ${edge ? '<button class="danger-button" type="button" data-action="delete-transition">Delete transition</button>' : ""}
     </form>`;
@@ -1209,10 +1266,14 @@ async function saveTransition(form: HTMLFormElement) {
     index,
   );
   const alert = form.querySelector<HTMLElement>('[role="alert"]')!;
-  if (!next) {
-    alert.textContent = "Choose two existing, unambiguous node IDs.";
+  alert.textContent = "";
+  form.querySelectorAll("[aria-invalid]").forEach((field) => field.removeAttribute("aria-invalid"));
+  const reject = (message: string) => {
+    alert.textContent = `${message} ${index === undefined ? "Not added" : "Not applied"}: the diagram is unchanged.`;
+    showRejectedEdits();
     return false;
-  }
+  };
+  if (!next) return reject("Choose two existing, unambiguous node IDs.");
   form.inert = true;
   try {
     const issues = await validateSpec(JSON.stringify(next));
@@ -1222,8 +1283,10 @@ async function saveTransition(form: HTMLFormElement) {
       const issue = issues.find((item) => item.path.startsWith(path) ||
         !previous.some((old) => old.path === item.path && old.code === item.code && old.message === item.message));
       if (issue) {
-        alert.textContent = `${issue.message} ${issue.hint}`;
-        return false;
+        // A duplicate label may be reported on the other transition, but this form's label caused it.
+        const name = issue.path.match(/^\/edges\/\d+\/(from|to|label)$/)?.[1];
+        if (name) form.querySelector(`[name="${name}"]`)!.setAttribute("aria-invalid", "true");
+        return reject(`${issue.message} ${issue.hint}`);
       }
     }
     if (editor.value !== source || !form.isConnected) return false;
@@ -1233,8 +1296,7 @@ async function saveTransition(form: HTMLFormElement) {
     replaceDocument(next);
     return true;
   } catch (error) {
-    alert.textContent = commandError(error).message;
-    return false;
+    return reject(commandError(error).message);
   } finally {
     form.inert = false;
   }
@@ -1301,6 +1363,7 @@ function setInspectorContent(key: string, html: string) {
   inspector.innerHTML = html;
   inspector.dataset.contentKey = key;
   inspector.scrollTop = sameContent ? scrollTop : 0;
+  showRejectedEdits();
 }
 
 function renderInspector() {
@@ -1631,16 +1694,18 @@ function applyDocumentTitle(target: HTMLInputElement) {
 }
 
 function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
-  if (!latestSpec || !selectedNode) return;
+  // Transition fields apply on submit and keep their own error.
+  if (!latestSpec || !selectedNode || target.closest(".transition-form")) return;
   const node = findNode(latestSpec, selectedNode);
   if (!node) return;
+  clearFieldError(target);
 
   const props = { ...((node.props ?? {}) as Record<string, unknown>) };
   let label = node.label ?? undefined;
   if (target.dataset.edit === "kind") {
     const updated = replacePartKind(latestSpec, selectedNode, target.value, catalog);
     if (!updated) {
-      setStatus("Cannot replace this part", "error");
+      rejectField(target, `This part cannot become a ${target.value}. Not applied: the diagram still uses ${node.type}.`);
       return;
     }
     replaceDocument(updated);
@@ -1649,8 +1714,10 @@ function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
   if (target.dataset.edit === "id") {
     const updated = renameNode(latestSpec, selectedNode, target.value);
     if (!updated) {
-      target.classList.add("invalid");
-      setStatus("Use a unique ID with letters, numbers, dashes or underscores", "error");
+      rejectField(
+        target,
+        `Use a unique ID with letters, numbers, dashes or underscores. Not applied: the diagram still uses ${node.id}.`,
+      );
       return;
     }
     selectedNode = target.value.trim();
@@ -1661,8 +1728,10 @@ function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
     label = target.value;
   } else if (target.dataset.prop) {
     const parsed = parsePropertyInput(target.value, target.dataset.argument ?? "");
-    target.classList.toggle("invalid", !parsed.ok);
-    if (!parsed.ok) return;
+    if (!parsed.ok) {
+      rejectField(target, rejectedPropertyText(target.dataset.prop, props[target.dataset.prop]));
+      return;
+    }
     if (parsed.value === undefined) {
       delete props[target.dataset.prop];
     } else {
@@ -1747,7 +1816,7 @@ async function commitInspectorEdit() {
     field.blur();
     field.focus();
   }
-  if (inspector.querySelector(".invalid")) {
+  if (inspector.querySelector(":is([data-edit], [data-prop])[aria-invalid]")) {
     showToast("Not saved: fix the invalid value in the inspector");
     return false;
   }

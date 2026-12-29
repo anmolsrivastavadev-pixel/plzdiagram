@@ -20,14 +20,15 @@ function copySpec(spec: DiagramSpec): DiagramSpec {
 }
 
 
-const PROPERTY_UNITS: Array<[string, string]> = [
-  ["_ah", "Ah"],
-  ["_ohm", "Ω"],
-  ["_v", "V"],
-  ["_a", "A"],
-  ["_w", "W"],
-  ["_f", "F"],
-  ["_h", "H"],
+// Name suffix, unit, and example input for error messages.
+const PROPERTY_UNITS: Array<[string, string, string]> = [
+  ["_ah", "Ah", "2 or 500m"],
+  ["_ohm", "Ω", "470 or 1k"],
+  ["_v", "V", "9 or 500m"],
+  ["_a", "A", "2 or 20m"],
+  ["_w", "W", "5 or 250m"],
+  ["_f", "F", "10u or 100n"],
+  ["_h", "H", "2 or 10m"],
 ];
 
 function titleWords(value: string): string {
@@ -45,6 +46,21 @@ export function propertyDisplayName(name: string): string {
     }
   }
   return titleWords(name);
+}
+
+export function rejectedPropertyText(name: string, current: unknown): string {
+  const [suffix, unit, example] =
+    PROPERTY_UNITS.find(([ending]) => name.endsWith(ending)) ?? ["", "", "10 or 1k"];
+  const quantity = titleWords(name.slice(0, name.length - suffix.length)).toLowerCase();
+  const advice = name === "cells"
+    ? "Enter a number of cells like 1 or 4."
+    : name === "tolerance"
+      ? "Enter a tolerance like 0.05 for 5%."
+      : `Enter ${/^[aeiou]/.test(quantity) ? "an" : "a"} ${quantity} like ${example}.`;
+  const value = propertyInputValue(current);
+  return `${advice} Not applied: the diagram still ${
+    value ? `uses ${value}${unit && ` ${unit}`}` : "has no value here"
+  }.`;
 }
 
 

@@ -302,6 +302,10 @@ is zero. Change R2 to 2000 Ω in the inspector to unbalance the bridge. With
 Click an issue about a part to select it and scroll the inspector to the field
 the issue names. The matching JSON key is selected too when the editor is open.
 
+If the inspector cannot use a value, such as `abc` for a resistance, it says what
+to enter and keeps the old value in the diagram. The Issues panel lists the edit
+as not applied while the rejected value is visible.
+
 Flowcharts use the same JSON, diagnostic, file and export workflow as circuits.
 The inspector lets you edit node type, ID and label.
 Choose **New**, then **Circuit** or **Flowchart**, to start either type from any
