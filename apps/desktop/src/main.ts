@@ -86,6 +86,15 @@ root.innerHTML = `
   <div class="shell">
     <header class="topbar">
       <div class="chrome-row">
+        <div class="document-actions" role="group" aria-label="Document actions">
+          <button id="new-button" type="button" title="Start a new circuit or flowchart" aria-haspopup="dialog">New</button>
+          <button id="open-button" type="button" title="Open a spec file (Ctrl/⌘+O)">Open</button>
+          <button id="save-button" type="button" title="Save to the linked file (Ctrl/⌘+S)">Save</button>
+          <button id="save-as-button" type="button" title="Choose a spec file (Ctrl/⌘+Shift+S)">Save as</button>
+          <button id="revert-button" type="button" title="Reload the last saved file" disabled>Revert</button>
+          <button id="undo-button" type="button" title="Undo (Ctrl/⌘+Z)" disabled>Undo</button>
+          <button id="redo-button" type="button" title="Redo (Ctrl/⌘+Shift+Z or Ctrl+Y)" disabled>Redo</button>
+        </div>
         <div class="document-tab"><span id="document-tab-title">Untitled circuit</span></div>
         <span id="domain-label" class="chrome-meta">Circuit design</span>
       </div>
@@ -128,14 +137,7 @@ root.innerHTML = `
           </div>
           <span class="editor-language">JSON</span>
         </div>
-        <div class="editor-toolbar" aria-label="Document actions">
-          <button id="new-button" type="button" title="Start a new circuit or flowchart" aria-haspopup="dialog">New</button>
-          <button id="open-button" type="button" title="Open a spec file (Ctrl/⌘+O)">Open</button>
-          <button id="save-button" type="button" title="Save to the linked file (Ctrl/⌘+S)">Save</button>
-          <button id="save-as-button" type="button" title="Choose a spec file (Ctrl/⌘+Shift+S)">Save as</button>
-          <button id="revert-button" type="button" title="Reload the last saved file" disabled>Revert</button>
-          <button id="undo-button" type="button" title="Undo (Ctrl/⌘+Z)" disabled>Undo</button>
-          <button id="redo-button" type="button" title="Redo (Ctrl/⌘+Shift+Z or Ctrl+Y)" disabled>Redo</button>
+        <div class="editor-toolbar" role="group" aria-label="JSON actions">
           <button id="format-button" type="button">Format</button>
           <button id="copy-button" type="button">Copy JSON</button>
         </div>
