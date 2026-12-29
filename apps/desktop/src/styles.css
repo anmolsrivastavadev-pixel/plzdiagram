@@ -100,21 +100,33 @@ button.primary:hover {
 }
 
 .chrome-row {
-  position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
+  gap: 12px;
   min-width: 0;
   border-bottom: 1px solid #c9c9c9;
   padding: 0 12px;
   background: linear-gradient(#eeeeee, #dedede);
 }
 
+.document-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.document-actions button {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
 .document-tab {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
   display: flex;
   align-items: center;
+  align-self: end;
+  min-width: 0;
   max-width: 360px;
   height: 23px;
   border: 1px solid #aaaaaa;
@@ -125,7 +137,6 @@ button.primary:hover {
   color: #333333;
   font-size: 11px;
   font-weight: 650;
-  transform: translateX(-50%);
   white-space: nowrap;
 }
 
@@ -145,7 +156,7 @@ button.primary:hover {
 }
 
 .chrome-meta {
-  margin-left: auto;
+  justify-self: end;
   color: var(--muted);
   font-size: 11px;
 }

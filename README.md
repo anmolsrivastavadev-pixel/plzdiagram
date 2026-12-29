@@ -306,6 +306,9 @@ document. In a flowchart, choose a type and **Add node** to create a node even
 in an empty chart. Deleting a node also removes its incoming and outgoing
 transitions. **Undo** restores them together.
 
+The file and history buttons sit in the title row, so they stay available when
+**JSON** (Ctrl/⌘+B) hides the editor.
+
 **Save** keeps an editable copy of the diagram. **Export > Layout** writes
 layout data instead: the diagram plus positions and wire routes. Opening or
 dropping a layout export loads the diagram inside it as a new, unsaved document,
