@@ -1,5 +1,4 @@
 mod catalog;
-mod prompt;
 
 use plzdiagram_core::DiagramSpec;
 use plzdiagram_domains::{resolve_layout, validate, validate_edit};
@@ -70,15 +69,8 @@ fn catalog_json() -> PyResult<String> {
     serde_json::to_string(&catalog::entries()).map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
-#[pyfunction]
-fn prompt_json<'py>(py: Python<'py>, text: &str) -> PyResult<Bound<'py, PyBytes>> {
-    let spec = prompt::parse(text).map_err(PyValueError::new_err)?;
-    Ok(PyBytes::new(py, &spec))
-}
-
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(prompt_json, m)?)?;
     m.add_function(wrap_pyfunction!(catalog_json, m)?)?;
     m.add_function(wrap_pyfunction!(process_json, m)?)?;
     m.add_function(wrap_pyfunction!(validate_json, m)?)
