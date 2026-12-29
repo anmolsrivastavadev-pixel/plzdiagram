@@ -299,6 +299,9 @@ Open **Wheatstone bridge** and select R5. Both pins are at 3 V, so its current
 is zero. Change R2 to 2000 Ω in the inspector to unbalance the bridge. With
 **Values** enabled, R5 now shows about 287 mV and 611 µA.
 
+Click an issue about a part to select it and scroll the inspector to the field
+the issue names. The matching JSON key is selected too when the editor is open.
+
 Flowcharts use the same JSON, diagnostic, file and export workflow as circuits.
 The inspector lets you edit node type, ID and label.
 Choose **New**, then **Circuit** or **Flowchart**, to start either type from any

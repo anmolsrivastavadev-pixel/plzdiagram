@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { counts, displayJson, findNode, formatSpec, issueRange, parseSpec } from "../src/spec.ts";
+import { counts, displayJson, findNode, formatSpec, issueField, issueRange, parseSpec } from "../src/spec.ts";
 
 const source = JSON.stringify({
   domain: "electrical",
@@ -68,6 +68,17 @@ test("issueRange finds exact node, property and edge keys in JSON", () => {
   const edgeEnd = issueRange(pretty, "/edges/0/to");
   assert.equal(pretty.slice(edgeEnd?.start, edgeEnd?.end), '"to"');
   assert.equal(issueRange(pretty, "/nodes/4/type"), undefined);
+});
+
+test("issueField names the inspector field an issue is about", () => {
+  assert.deepEqual(issueField("/nodes/1/props/power_w"), { prop: "power_w" });
+  assert.deepEqual(issueField("/nodes/10/props/across/0"), { prop: "across" });
+  assert.deepEqual(issueField("/nodes/0/props/a~1b~01"), { prop: "a/b~1" });
+  assert.deepEqual(issueField("/nodes/0/type"), { edit: "kind" });
+  assert.deepEqual(issueField("/nodes/0/id"), { edit: "id" });
+  for (const path of ["", "/nodes", "/nodes/0", "/nodes/0/props", "/edges/0/label"]) {
+    assert.equal(issueField(path), undefined);
+  }
 });
 
 test("displayJson defaults missing properties to an empty object", () => {
