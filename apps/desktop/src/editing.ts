@@ -930,6 +930,20 @@ export function parsePropertyInput(
   return Number.isFinite(value) ? { ok: true, value } : { ok: false };
 }
 
+const E12 = [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
+// 1 Ω to 1 MΩ in standard resistor values, so each step is a similar ratio.
+const OHM_STOPS = Array.from({ length: 73 }, (_, index) =>
+  Number((E12[index % 12]! * 10 ** Math.floor(index / 12)).toPrecision(2)),
+);
+const VOLT_STOPS = Array.from({ length: 49 }, (_, index) => index / 2);
+
+// Suggested values for dragging. The text field still accepts anything Rust allows.
+export function sliderStops(kind: string, property: string): readonly number[] | undefined {
+  if (kind === "battery" && property === "voltage_v") return VOLT_STOPS;
+  if ((kind === "resistor" || kind === "lamp") && property === "resistance_ohm") return OHM_STOPS;
+  return undefined;
+}
+
 export function propertyInputValue(value: unknown): string {
   if (Array.isArray(value)) return value.join(", ");
   return value === undefined || value === null ? "" : String(value);

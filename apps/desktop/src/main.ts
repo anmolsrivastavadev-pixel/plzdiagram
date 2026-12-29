@@ -54,6 +54,7 @@ import {
   rotatePart,
   saveSnapshot,
   setTransition,
+  sliderStops,
   specDropPath,
   starterDiagram,
   starterFlowchartSpec,
@@ -302,6 +303,9 @@ let inspectorSource: string | undefined;
 let toastTimer: number | undefined;
 let typingTimer: number | undefined;
 let typingSnapshot: string | undefined;
+let sliding = false;
+let slideRefreshing = false;
+let slideRefreshPending = false;
 let zoom = 1;
 function storedBoolean(key: string, fallback: boolean): boolean {
   try {
@@ -1013,6 +1017,17 @@ function propertyControl(
   return `<input ${data} inputmode="${mode}"${hint} value="${escapeHtml(current)}" />`;
 }
 
+function sliderText(name: string, value: unknown): string {
+  return typeof value === "number" ? measurementText(value, name === "voltage_v" ? "V" : "Ω") : "Unset";
+}
+
+function propertySlider(kind: string, name: string, value: unknown): string {
+  const stops = sliderStops(kind, name);
+  if (!stops) return "";
+  const index = typeof value === "number" ? Math.max(0, stops.findLastIndex((stop) => stop <= value)) : 0;
+  return `<input class="property-slider" type="range" data-slider="${name}" min="0" max="${stops.length - 1}" value="${index}" aria-label="${escapeHtml(propertyDisplayName(name))} slider" aria-valuetext="${escapeHtml(sliderText(name, value))}" />`;
+}
+
 function propertiesEditor(node: NonNullable<ReturnType<typeof findNode>>): string {
   const part = catalog.find((item) => item.kind === node.type);
   const props = (node.props ?? {}) as Record<string, unknown>;
@@ -1027,7 +1042,7 @@ function propertiesEditor(node: NonNullable<ReturnType<typeof findNode>>): strin
         <label class="property-field">
           <span>${escapeHtml(propertyDisplayName(property.name))}</span>
           ${propertyControl(property.name, property.argument, property.choices, props[property.name])}
-        </label>`,
+        </label>${propertySlider(node.type, property.name, props[property.name])}`,
     )
     .join("");
   const known = new Set(part.properties.map((property) => property.name));
@@ -1360,8 +1375,14 @@ function shortcutSection(): string {
 function setInspectorContent(key: string, html: string) {
   const scrollTop = inspector.scrollTop;
   const sameContent = inspector.dataset.contentKey === key;
+  const focused = document.activeElement;
+  const slider = focused instanceof HTMLElement && inspector.contains(focused) && focused.dataset.slider;
   inspector.innerHTML = html;
   inspector.dataset.contentKey = key;
+  // Keeps arrow keys on the slider after each step redraws the inspector.
+  if (sameContent && slider) {
+    inspector.querySelector<HTMLElement>(`[data-slider="${slider}"]`)?.focus({ preventScroll: true });
+  }
   inspector.scrollTop = sameContent ? scrollTop : 0;
   showRejectedEdits();
 }
@@ -1479,7 +1500,7 @@ function renderInspector() {
       </div>
     </section>
     ${flowchart ? transitionForm() : `
-      ${operatingSection(node)}
+      <div class="nominal-dc">${operatingSection(node)}</div>
       <section>
         <h2>Properties</h2>
         ${propertiesEditor(node)}
@@ -1494,11 +1515,11 @@ function scheduleRefresh(delay = 350) {
   renderTimer = window.setTimeout(() => void refresh(), delay);
 }
 
-async function refresh() {
+async function refresh(live = false) {
   const revision = ++renderRevision;
   const source = editor.value;
   updateDocumentState();
-  setStatus("Rendering", "working");
+  if (!live) setStatus("Rendering", "working");
 
   const electrical = latestSpec?.domain === "electrical";
   const [validation, svg, layout, operating] = await Promise.allSettled([
@@ -1507,7 +1528,7 @@ async function refresh() {
     resolveLayout(source),
     electrical ? operatingPoint(source) : Promise.resolve(undefined),
   ]);
-  if (revision !== renderRevision || source !== editor.value) return;
+  if (revision !== renderRevision || (!live && source !== editor.value)) return;
 
   const validationIssues = validation.status === "fulfilled" ? validation.value : [];
   const layoutIssues = svg.status === "rejected" ? commandError(svg.reason).issues : [];
@@ -1539,7 +1560,25 @@ async function refresh() {
     setStatus("Render blocked", "error");
   }
 
-  renderInspector();
+  const node = sliding && selectedNode ? findNode(latestSpec, selectedNode) : undefined;
+  if (node) {
+    // Replacing the slider would end the drag, so update only the readings.
+    inspector.querySelector(".nominal-dc")!.innerHTML = operatingSection(node);
+  } else {
+    renderInspector();
+  }
+}
+
+// One render at a time, always ending on the newest value.
+async function refreshSlide() {
+  slideRefreshPending = true;
+  if (slideRefreshing) return;
+  slideRefreshing = true;
+  while (slideRefreshPending) {
+    slideRefreshPending = false;
+    await refresh(true);
+  }
+  slideRefreshing = false;
 }
 
 function revertDocument() {
@@ -1742,6 +1781,35 @@ function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
   }
 
   replaceDocument(updateNodeDetails(latestSpec, selectedNode, label, props));
+}
+
+function moveSlider(slider: HTMLInputElement) {
+  const name = slider.dataset.slider!;
+  const node = selectedNode ? findNode(latestSpec, selectedNode) : undefined;
+  const value = node && sliderStops(node.type, name)?.[slider.valueAsNumber];
+  if (!latestSpec || !node || value === undefined) return;
+  const field = inspector.querySelector<HTMLInputElement>(`[data-prop="${name}"]`)!;
+  field.value = propertyInputValue(value);
+  clearFieldError(field);
+  slider.setAttribute("aria-valuetext", sliderText(name, value));
+
+  // A drag ends its undo step on release. Arrow keys group like typing does.
+  typingSnapshot ??= editor.value;
+  window.clearTimeout(typingTimer);
+  if (!sliding) typingTimer = window.setTimeout(flushTypingHistory, 700);
+  const props = { ...((node.props ?? {}) as Record<string, unknown>), [name]: value };
+  editor.value = `${JSON.stringify(updateNodeDetails(latestSpec, node.id, node.label ?? undefined, props), null, 2)}\n`;
+  saveDocument();
+  updateDocumentState();
+  updateCursor();
+  void refreshSlide();
+}
+
+function endSlide() {
+  if (!sliding) return;
+  sliding = false;
+  flushTypingHistory();
+  scheduleRefresh(0);
 }
 
 function showToast(message: string, duration = 4500) {
@@ -1954,7 +2022,15 @@ inspector.addEventListener("submit", (event) => {
   event.preventDefault();
   if (event.target instanceof HTMLFormElement) void saveTransition(event.target);
 });
+inspector.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || !(event.target instanceof HTMLElement) || !event.target.dataset.slider) return;
+  flushTypingHistory();
+  sliding = true;
+});
+window.addEventListener("pointerup", endSlide);
+window.addEventListener("pointercancel", endSlide);
 inspector.addEventListener("input", (event) => {
+  if (event.target instanceof HTMLInputElement && event.target.dataset.slider) moveSlider(event.target);
   if (event.target instanceof Element) event.target.closest(".transition-form")?.setAttribute("data-dirty", "");
 });
 inspector.addEventListener("click", (event) => {

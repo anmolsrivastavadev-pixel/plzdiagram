@@ -370,6 +370,11 @@ Open **Wheatstone bridge** and select R5. Both pins are at 3 V, so its current
 is zero. Change R2 to 2000 Ω in the inspector to unbalance the bridge. With
 **Values** enabled, R5 now shows about 287 mV and 611 µA.
 
+Drag the slider under a battery's voltage or a resistor's or lamp's resistance to
+watch the diagram and readings change. Resistance steps through standard E12 values
+from 1 Ω to 1 MΩ, and voltage through half volts up to 24 V. Type in the box for
+any other value. One drag is one **Undo**.
+
 Click an issue about a part to select it and scroll the inspector to the field
 the issue names. The matching JSON key is selected too when the editor is open.
 
