@@ -1232,6 +1232,10 @@ dialog.dialog::backdrop {
 }
 
 @media (max-width: 1100px) {
+  .workspace.editor-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .example-picker span {
     display: none;
   }
