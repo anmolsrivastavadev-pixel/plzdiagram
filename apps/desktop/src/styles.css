@@ -843,6 +843,10 @@ p {
   color: var(--warning);
 }
 
+.inspector-content {
+  scroll-padding-block-start: 1lh;
+}
+
 .inspector-content section {
   margin-bottom: 16px;
 }
