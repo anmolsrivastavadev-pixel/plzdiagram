@@ -54,12 +54,14 @@ import {
   saveSnapshot,
   setTransition,
   specDropPath,
+  starterDiagram,
   starterFlowchartSpec,
   starterSpec,
   steadyStateExplanation,
   updateNodeDetails,
   updateSpecTitle,
   wirePotentialText,
+  type StarterDomain,
 } from "./editing";
 import { DocumentHistory } from "./history";
 import type { ResolvedLayout } from "./generated/layout";
@@ -127,7 +129,7 @@ root.innerHTML = `
           <span class="editor-language">JSON</span>
         </div>
         <div class="editor-toolbar" aria-label="Document actions">
-          <button id="new-button" type="button" title="Start a simple editable diagram">New</button>
+          <button id="new-button" type="button" title="Start a new circuit or flowchart" aria-haspopup="dialog">New</button>
           <button id="open-button" type="button" title="Open a spec file (Ctrl/⌘+O)">Open</button>
           <button id="save-button" type="button" title="Save to the linked file (Ctrl/⌘+S)">Save</button>
           <button id="save-as-button" type="button" title="Choose a spec file (Ctrl/⌘+Shift+S)">Save as</button>
@@ -194,6 +196,17 @@ root.innerHTML = `
         </section>
       </aside>
     </div>
+    <dialog id="new-dialog" class="dialog" aria-labelledby="new-title">
+      <h2 id="new-title">New diagram</h2>
+      <p>Start from a small example you can edit.</p>
+      <div class="new-choices">
+        <button id="new-circuit" type="button"><strong>Circuit</strong><span>A battery and a resistor</span></button>
+        <button id="new-flowchart" type="button"><strong>Flowchart</strong><span>Start, one step and end</span></button>
+      </div>
+      <div class="dialog-actions">
+        <button id="new-cancel" type="button">Cancel</button>
+      </div>
+    </dialog>
     <div id="unsaved-dialog" class="dialog-backdrop" hidden>
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
         <h2 id="unsaved-title">Save this unsaved diagram?</h2>
@@ -260,6 +273,10 @@ const emptyState = element<HTMLElement>("#empty-state");
 const issueCount = element<HTMLElement>("#issue-count");
 const issuesElement = element<HTMLElement>("#issues");
 const inspector = element<HTMLElement>("#inspector");
+const newDialog = element<HTMLDialogElement>("#new-dialog");
+const newCircuitButton = element<HTMLButtonElement>("#new-circuit");
+const newFlowchartButton = element<HTMLButtonElement>("#new-flowchart");
+const newCancelButton = element<HTMLButtonElement>("#new-cancel");
 const unsavedDialog = element<HTMLElement>("#unsaved-dialog");
 const unsavedSaveButton = element<HTMLButtonElement>("#unsaved-save");
 const unsavedDiscardButton = element<HTMLButtonElement>("#unsaved-discard");
@@ -424,14 +441,14 @@ function loadDocument(source: string) {
 type UnsavedChoice = "save" | "discard" | "cancel";
 let resolveUnsavedChoice: ((choice: UnsavedChoice) => void) | undefined;
 
-function starterDocumentSource(spec: DiagramSpec = starterSpec()) {
+function starterDocumentSource(spec: DiagramSpec) {
   return `${JSON.stringify(spec, null, 2)}\n`;
 }
 
 function replacementNeedsGuard() {
   return documentNeedsReplacementGuard(editor.value, savedFileSource, [
     ...examples.map((example) => example.source),
-    starterDocumentSource(),
+    starterDocumentSource(starterSpec()),
     starterDocumentSource(starterFlowchartSpec()),
   ]);
 }
@@ -443,6 +460,8 @@ function settleUnsavedChoice(choice: UnsavedChoice) {
 }
 
 async function confirmDocumentReplacement() {
+  // An open modal would block the prompt, for example when a file is dropped while choosing.
+  newDialog.close();
   if (!replacementNeedsGuard()) return true;
   if (resolveUnsavedChoice) return false;
   unsavedDialog.hidden = false;
@@ -1474,15 +1493,15 @@ function replaceDocument(spec: DiagramSpec) {
 }
 
 
-async function newStarterDiagram() {
+async function newStarterDiagram(domain: StarterDomain) {
   if (!(await confirmDocumentReplacement())) return;
-  const flowchart = latestSpec?.domain === "flowchart";
+  const { spec, selected } = starterDiagram(domain);
   setLinkedFile(undefined, undefined);
-  selectedNode = flowchart ? "work" : "R1";
+  selectedNode = selected;
   selectedWire = undefined;
   autoFit = true;
-  loadDocument(starterDocumentSource(flowchart ? starterFlowchartSpec() : starterSpec()));
-  showToast(`New starter ${flowchart ? "flowchart" : "circuit"}`);
+  loadDocument(starterDocumentSource(spec));
+  showToast(`New starter ${domain === "flowchart" ? "flowchart" : "circuit"}`);
 }
 
 function insertPart() {
@@ -1833,7 +1852,10 @@ editor.addEventListener("keyup", updateCursor);
 editor.addEventListener("click", updateCursor);
 editor.addEventListener("select", updateCursor);
 
-newButton.addEventListener("click", newStarterDiagram);
+newButton.addEventListener("click", () => newDialog.showModal());
+newCircuitButton.addEventListener("click", () => void newStarterDiagram("electrical"));
+newFlowchartButton.addEventListener("click", () => void newStarterDiagram("flowchart"));
+newCancelButton.addEventListener("click", () => newDialog.close());
 openButton.addEventListener("click", () => void openDocumentFile());
 saveButton.addEventListener("click", () => void saveDocumentFile());
 saveAsButton.addEventListener("click", () => void saveDocumentFile(true));
@@ -1970,7 +1992,7 @@ window.addEventListener("keydown", (event) => {
     settleUnsavedChoice("cancel");
     return;
   }
-  if (!unsavedDialog.hidden) return;
+  if (!unsavedDialog.hidden || newDialog.open) return;
   const editingText =
     event.target instanceof HTMLElement &&
     (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable);

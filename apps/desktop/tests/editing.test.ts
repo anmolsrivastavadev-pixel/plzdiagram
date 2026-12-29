@@ -31,6 +31,7 @@ import {
   rotatePart,
   setTransition,
   specDropPath,
+  starterDiagram,
   starterFlowchartSpec,
   starterSpec,
   steadyStateExplanation,
@@ -490,6 +491,14 @@ test("starterFlowchartSpec is a complete simple flowchart", () => {
     { from: "start", to: "work" },
     { from: "work", to: "end" },
   ]);
+});
+
+test("starterDiagram creates the requested type with one of its nodes selected", () => {
+  for (const domain of ["electrical", "flowchart"] as const) {
+    const { spec, selected } = starterDiagram(domain);
+    assert.equal(spec.domain, domain);
+    assert.ok(spec.nodes.some((node) => node.id === selected));
+  }
 });
 
 test("flowchart additions use catalog types, work from empty, and never reuse a node ID", () => {

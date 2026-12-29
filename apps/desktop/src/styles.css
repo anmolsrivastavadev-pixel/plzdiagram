@@ -1170,6 +1170,14 @@ polyline.wire-selected:not(.wire-hit) {
   box-shadow: 0 10px 32px rgb(0 0 0 / 24%);
 }
 
+dialog.dialog {
+  color: inherit;
+}
+
+dialog.dialog::backdrop {
+  background: rgb(0 0 0 / 24%);
+}
+
 .dialog h2 {
   margin: 0 0 8px;
   font-size: 16px;
@@ -1180,6 +1188,29 @@ polyline.wire-selected:not(.wire-hit) {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.45;
+}
+
+.new-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.new-choices button {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  text-align: left;
+}
+
+.new-choices strong {
+  font-size: 13px;
+}
+
+.new-choices span {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .dialog-actions {
