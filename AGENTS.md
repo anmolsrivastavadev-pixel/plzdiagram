@@ -52,7 +52,10 @@ Built:
   stdin or named diagrams in the current directory's `.plz/diagrams.db`.
   Output defaults to SVG. The output extension or `--format` selects SVG, PNG,
   PDF or resolved layout JSON.
-  Use new, use, list, show, add and connect for incremental editing. See README.md.
+  Named diagrams support add, connect, edit, rename, remove, disconnect and
+  persistent undo/redo. Catalog lists built-in components. Prompt handles a
+  limited set of English circuit and flowchart descriptions. See README.md.
+- Math validation, layout and export for Cartesian points and segments. See schemas/math.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that renders electrical circuits and flowcharts through the Rust core, with
   examples, JSON editing, clickable diagnostics that reveal the exact JSON key, pan/zoom,
@@ -66,8 +69,8 @@ Built:
   from the catalog and delete them together with their incident transitions.
   Select an arrow or its label to change or delete a transition. The inspector
   checks new and edited transitions with Rust before committing them.
-Planned, not built: more general networks, math domain layout and rules,
-freeform visual editing. The `math` entry has no engine while its format is undecided.
+Planned, not built: more general networks, function plotting, geometric constructions
+and freeform visual editing.
 Electrical circuits is the first domain (team decision, 2026-12-12); flowchart is the second.
 The old Pydantic models, catalog loader and MCP placeholder were
 removed when the core moved to Rust.
@@ -82,7 +85,7 @@ removed when the core moved to Rust.
 - The first domain is electrical circuits (decided 2026-12-12). Its catalog, rules
   and layout go in `crates/domains` (`electrical`). Flowchart follows the same
   domain-local pattern. Keep core code domain-neutral,
-  and leave `math` empty until its domain is designed.
+  with Cartesian point and segment logic in `math`.
 - Circuit layout is our own Rust code, not an outside layout library (decided
   2026-12-12). It places parts the way a physics textbook does: the source on the
   left, the main loop around it, parallel branches as rungs of a ladder, all on a
@@ -94,7 +97,7 @@ removed when the core moved to Rust.
 ```
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
                    Exporter traits
-crates/domains/    Rust: built-in catalogs and validation, electrical/flowchart layout.rs and svg.rs,
+crates/domains/    Rust: built-in catalogs and validation, electrical/flowchart/math layout.rs and svg.rs,
                    shared SVG canvas, bin/schemas.rs (writes schemas/)
 crates/export/     Rust: export options, native encoders, file output and bin/render.rs
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
