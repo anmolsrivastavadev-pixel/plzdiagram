@@ -23,6 +23,7 @@ import {
   propertyInputValue,
   quickFixForIssue,
   readAfterReplacement,
+  rejectedPropertyText,
   removeFlowchartNode,
   removeTransition,
   removePart,
@@ -838,6 +839,33 @@ test("property input parsing handles numbers, choices, arrays and deletion", () 
   assert.deepEqual(parsePropertyInput("abc", "positive"), { ok: false });
   assert.equal(propertyInputValue(["R1", "R2"]), "R1, R2");
   assert.equal(propertyInputValue(9), "9");
+});
+
+test("rejected property text says what to enter and what the diagram still has", () => {
+  assert.equal(
+    rejectedPropertyText("resistance_ohm", 1000),
+    "Enter a resistance like 470 or 1k. Not applied: the diagram still uses 1000 Ω.",
+  );
+  assert.equal(
+    rejectedPropertyText("internal_resistance_ohm", 0),
+    "Enter an internal resistance like 470 or 1k. Not applied: the diagram still uses 0 Ω.",
+  );
+  assert.equal(
+    rejectedPropertyText("tolerance", undefined),
+    "Enter a tolerance like 0.05 for 5%. Not applied: the diagram still has no value here.",
+  );
+  assert.equal(
+    rejectedPropertyText("cells", 2),
+    "Enter a number of cells like 1 or 4. Not applied: the diagram still uses 2.",
+  );
+});
+
+test("every example in a rejected property message is accepted as input", () => {
+  const names = ["capacity_ah", "resistance_ohm", "voltage_v", "current_a", "power_w", "capacitance_f", "inductance_h"];
+  for (const name of names) {
+    const examples = rejectedPropertyText(name, 1).match(/like (.+?) or (.+?)\./)!;
+    for (const example of examples.slice(1)) assert.ok(parsePropertyInput(example, "positive").ok, example);
+  }
 });
 
 test("transitions can be created, redirected, labelled and removed by index", () => {

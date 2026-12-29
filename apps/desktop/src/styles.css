@@ -700,6 +700,10 @@ p {
   font-size: 12px;
 }
 
+.issue-empty[hidden] {
+  display: none;
+}
+
 .issue-empty strong {
   color: var(--accent);
 }
@@ -988,11 +992,15 @@ p {
   border-color: var(--accent-strong);
 }
 
-.id-field input.invalid,
-.label-field input.invalid,
-.property-field input.invalid,
-.property-field select.invalid {
+.inspector-content :is(input, select)[aria-invalid] {
   border-color: var(--error);
+}
+
+.edit-error {
+  margin: -4px 0 9px;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .muted-text {
@@ -1073,9 +1081,8 @@ polyline.wire-selected:not(.wire-hit) {
   margin-bottom: 16px;
 }
 
-.transition-form .error-text {
-  font-size: 12px;
-  overflow-wrap: anywhere;
+.transition-form .edit-error {
+  margin: 0;
 }
 
 .diagram-svg .edge-label {
