@@ -28,8 +28,8 @@
 
 An agent describes the parts of a diagram and how they connect. The goal of
 `plzdiagram` is to turn those instructions into a deterministic layout that
-a desktop viewer or another application can draw. Agents can send JSON directly.
-The CLI also accepts a limited set of English descriptions offline. The caller handles retries.
+a desktop viewer or another application can draw. The agent handles
+prompts and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references, electrical pins, properties,
@@ -164,14 +164,13 @@ After `uv sync`, activate the virtual environment or prefix each command with
 ```mermaid
 flowchart TD
     entry["plz"] --> manage["Manage diagrams"]
-    manage --> new["new NAME [--domain DOMAIN | --from SPEC | --prompt TEXT]"]
+    manage --> new["new NAME [--domain DOMAIN | --from SPEC]"]
     manage --> select["use NAME"]
     manage --> list["list"]
     new --> active["Active diagram"]
     select --> active
     list --> names["Names with * beside the active one"]
     entry --> catalog["catalog [TYPE] [--domain DOMAIN] [--json]"]
-    entry --> prompt["prompt TEXT [-o FILE]"]
     entry --> target["-d NAME or --diagram NAME"]
     active --> work{"Choose a command"}
     target --> work
@@ -211,21 +210,6 @@ A plain `.json` output also contains the resolved layout. Use `show` for the
 original named spec. Standard output and extensionless paths default to SVG.
 Pass `--format svg|png|pdf|json` to override the extension or choose a format
 for standard output.
-
-#### Start with a short English description
-
-```sh
-plz prompt "Draw a 9V battery connected to a 470 ohm resistor and a red LED in series"
-plz prompt "Flowchart: Draft -> Review -> Publish" -o review.svg
-plz new pair --prompt "A 9V battery and two 100 ohm resistors in parallel"
-plz show
-```
-
-`prompt` prints a JSON spec by default. With `-o` it renders directly, so a
-`.json` output file contains the resolved layout. Use `new NAME --prompt` to
-keep an editable diagram. Parsing runs locally using a fixed set of phrases
-for circuits and linear flowcharts. See [supported prompts](docs/prompts.md)
-for examples and limits. Use JSON for other requests.
 
 #### Build a circuit in short steps
 

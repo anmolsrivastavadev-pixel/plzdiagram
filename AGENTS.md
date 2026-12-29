@@ -53,8 +53,7 @@ Built:
   Output defaults to SVG. The output extension or `--format` selects SVG, PNG,
   PDF or resolved layout JSON.
   Named diagrams support add, connect, edit, rename, remove, disconnect and
-  persistent undo/redo. Catalog lists built-in components. Prompt handles a
-  limited set of English circuit and flowchart descriptions. See README.md.
+  persistent undo/redo. Catalog lists built-in components. See README.md.
 - Math validation, layout and export for Cartesian points and segments. See schemas/math.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that renders electrical circuits and flowcharts through the Rust core, with
@@ -78,6 +77,8 @@ removed when the core moved to Rust.
 ## Decisions
 
 - No custom diagram language. Input is JSON checked against the schema.
+- No English parser. `plz prompt` was removed (2026-12-29) because it returned valid
+  diagrams with the wrong meaning. The calling agent turns language into JSON.
 - The Rust core is the single source of truth. Python and the desktop app are thin
   front ends over it with no logic of their own.
 - The Rust models define the format. After changing a field, regenerate the schemas

@@ -22,7 +22,6 @@ def parse_args(argv):
     source.add_argument(
         "--domain", default="electrical", help="electrical (default), flowchart or math"
     )
-    source.add_argument("--prompt", help="start from a short English description")
     source.add_argument("--from", dest="spec", help="start from a JSON file, JSON or -")
     use = commands.add_parser("use", help="switch the active diagram")
     use.add_argument("name")
@@ -38,19 +37,6 @@ def parse_args(argv):
     catalog.add_argument("--domain", help="limit results to one diagram domain")
     catalog.add_argument(
         "--json", action="store_true", help="output machine-readable JSON"
-    )
-    prompt = commands.add_parser(
-        "prompt",
-        help="turn a short English description into a JSON spec",
-        description="Describe a series or parallel circuit, or a sequence of flowchart steps.",
-        epilog='Examples: plz prompt "9V battery and a 1k resistor" or plz prompt "flowchart: Draft -> Review -> Publish" -o review.svg',
-    )
-    prompt.add_argument("text", help="a circuit or flowchart description")
-    prompt.add_argument(
-        "-o",
-        "--output",
-        type=Path,
-        help="render to a file instead of printing the spec",
     )
     check = commands.add_parser("validate", help="print processor issues as JSON")
     render = commands.add_parser("render", help="export a supported diagram")
@@ -69,7 +55,7 @@ def parse_args(argv):
         argv = ["render", *argv]
     args = parser.parse_args(argv or ["-h"])
     has_spec = getattr(args, "spec", None) is not None
-    manages = args.command in ("new", "use", "list", "catalog", "prompt")
+    manages = args.command in ("new", "use", "list", "catalog")
     if args.diagram is not None and (manages or has_spec):
         parser.error("--diagram needs an edit, show, validate or render without SPEC")
     return args
@@ -158,16 +144,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "catalog":
             print_catalog(args)
             return 0
-        if args.command == "prompt":
-            from .workspace import valid
-
-            data = _native.prompt_json(args.text)
-            if not valid(data):
-                return 1
-            if args.output is not None:
-                return process(data, True, args.output)
-            sys.stdout.buffer.write(data + b"\n")
-            return 0
         if args.command in ("validate", "render") and args.spec is not None:
             data, path = read_spec(args.spec)
         else:
@@ -176,8 +152,6 @@ def main(argv: list[str] | None = None) -> int:
             seed = None
             if args.command == "new" and args.spec is not None:
                 seed, _ = read_spec(args.spec)
-            elif args.command == "new" and args.prompt is not None:
-                seed = _native.prompt_json(args.prompt)
             result = run(args, seed)
             if isinstance(result, int):
                 return result
