@@ -57,7 +57,8 @@ Built:
 - Tauri 2 desktop app that renders electrical circuits and flowcharts through the Rust core, with
   examples, JSON editing, clickable diagnostics that reveal the exact JSON key, pan/zoom,
   autosave with unsaved-change state and replacement prompts, SVG/PNG/PDF/layout export,
-  native spec open/save and drag-and-drop opening. Electrical editing adds pin-targeted series insertion,
+  native spec open/save and drag-and-drop opening. New offers a starter circuit or
+  flowchart from any document. Electrical editing adds pin-targeted series insertion,
   parallel insertion, ground taps, branch duplication, deletion/rotation/replacement,
   reference-safe renaming, undo/redo and a component inspector for labels and catalog-backed
   properties. Flowcharts use the same JSON editor, diagnostics, selection, inspector editing

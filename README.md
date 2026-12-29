@@ -301,8 +301,8 @@ is zero. Change R2 to 2000 Ω in the inspector to unbalance the bridge. With
 
 Flowcharts use the same JSON, diagnostic, file and export workflow as circuits.
 The inspector lets you edit node type, ID and label.
-Open the review-loop example and choose **New** to
-start a fresh flowchart. Choose a type and **Add node** to create a node even
+Choose **New**, then **Circuit** or **Flowchart**, to start either type from any
+document. In a flowchart, choose a type and **Add node** to create a node even
 in an empty chart. Deleting a node also removes its incoming and outgoing
 transitions. **Undo** restores them together.
 

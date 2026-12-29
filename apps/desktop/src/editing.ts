@@ -386,6 +386,14 @@ export function starterFlowchartSpec(): DiagramSpec {
   };
 }
 
+export type StarterDomain = "electrical" | "flowchart";
+
+export function starterDiagram(domain: StarterDomain): { spec: DiagramSpec; selected: string } {
+  return domain === "flowchart"
+    ? { spec: starterFlowchartSpec(), selected: "work" }
+    : { spec: starterSpec(), selected: "R1" };
+}
+
 export function addFlowchartNode(source: DiagramSpec, kind: string, catalog: CatalogPart[]) {
   if (source.domain !== "flowchart" ||
       !catalog.some((part) => part.domain === "flowchart" && part.kind === kind)) {
