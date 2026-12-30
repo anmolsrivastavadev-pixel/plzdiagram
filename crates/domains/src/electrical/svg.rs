@@ -88,11 +88,13 @@ impl Bounds {
     }
 
     /// Grow to include one item, and remember it as something readings avoid.
-    fn obstacle(&mut self, item: Bounds, obstacles: &mut Vec<[f64; 4]>) {
+    fn obstacle(&mut self, item: Bounds, obstacles: &mut Option<Vec<[f64; 4]>>) {
         if let Some([x0, y0, x1, y1]) = item.0 {
             self.add([x0, y0]);
             self.add([x1, y1]);
-            obstacles.push([x0, y0, x1, y1]);
+            if let Some(obstacles) = obstacles {
+                obstacles.push([x0, y0, x1, y1]);
+            }
         }
     }
 }
@@ -359,22 +361,25 @@ pub fn draw_with_options(
     }
     body.push_str("</g>\n");
 
-    let mut obstacles = Vec::new();
-    for pair in scene.routes.iter().flat_map(|route| route.windows(2)) {
-        let mut wire = Bounds(None);
-        let half = style.stroke / 2.0;
-        for &[x, y] in pair {
-            wire.add([x - half, y - half]);
-            wire.add([x + half, y + half]);
+    let mut obstacles = options.show_measurements.then(Vec::new);
+    if let Some(obstacles) = &mut obstacles {
+        for pair in scene.routes.iter().flat_map(|route| route.windows(2)) {
+            let mut wire = Bounds(None);
+            let half = style.stroke / 2.0;
+            for &[x, y] in pair {
+                wire.add([x - half, y - half]);
+                wire.add([x + half, y + half]);
+            }
+            obstacles.extend(wire.0);
         }
-        obstacles.extend(wire.0);
     }
-
     let radius = style.junction;
     for [x, y] in junctions(&scene.routes) {
         bounds.add([x - radius, y - radius]);
         bounds.add([x + radius, y + radius]);
-        obstacles.push([x - radius, y - radius, x + radius, y + radius]);
+        if let Some(obstacles) = &mut obstacles {
+            obstacles.push([x - radius, y - radius, x + radius, y + radius]);
+        }
         let [x, y] = [x, y].map(num);
         writeln!(
             body,
@@ -387,7 +392,10 @@ pub fn draw_with_options(
     let mut nodes: Vec<_> = layout.spec.nodes.iter().enumerate().collect();
     nodes.sort_unstable_by_key(|(_, node)| &node.id);
     // Readings are placed last, once everything they must avoid is known.
-    let mut parts = Vec::with_capacity(nodes.len());
+    let mut parts = Vec::new();
+    if options.show_measurements {
+        parts.reserve(nodes.len());
+    }
     for ((index, node), placement) in nodes.into_iter().zip(scene.nodes.values()) {
         let id = &node.id;
         let kind = node.kind.as_str();
@@ -409,10 +417,15 @@ pub fn draw_with_options(
         let mut named = Bounds(None);
         head.push_str(&label(placement, &text, &mut named, style));
         bounds.obstacle(named, &mut obstacles);
+        // Without readings, finish this part now instead of holding a second
+        // copy of the drawing until all parts have been measured.
+        let Some((measurements, _)) = &measurements else {
+            body.push_str(&head);
+            body.push_str("</g>\n");
+            continue;
+        };
         let (mut reading, mut arrow) = (None, String::new());
-        if let Some((measurements, _)) = measurements.as_ref()
-            && let Some(values) = measurements.get(&index)
-        {
+        if let Some(values) = measurements.get(&index) {
             reading = Reading::new(node, placement, values.voltage_v, values.current_a, style);
             if let Some(current) = values.current_a {
                 let mut pointed = Bounds(None);
@@ -422,16 +435,18 @@ pub fn draw_with_options(
         }
         parts.push((head, reading, arrow));
     }
-    let readings: Vec<_> = parts.iter().filter_map(|part| part.1.as_ref()).collect();
-    for (head, reading, arrow) in &parts {
-        body.push_str(head);
-        if let Some(reading) = reading {
-            body.push_str(&reading.draw(&obstacles, &readings, &mut bounds));
+    if let Some(obstacles) = obstacles {
+        let readings: Vec<_> = parts.iter().filter_map(|part| part.1.as_ref()).collect();
+        for (head, reading, arrow) in &parts {
+            body.push_str(head);
+            if let Some(reading) = reading {
+                body.push_str(&reading.draw(&obstacles, &readings, &mut bounds));
+            }
+            body.push_str(arrow);
+            body.push_str("</g>\n");
         }
-        body.push_str(arrow);
-        body.push_str("</g>\n");
     }
-
+    drop(parts);
     let [left, _, right, mut baseline] = bounds.0.unwrap_or_default();
     let center = (left + right) / 2.;
     let title = layout.spec.title.as_deref().filter(|_| options.show_title);
@@ -680,7 +695,8 @@ impl Reading {
         let [x, y] = self.at;
         let font = self.font;
         let whole = self.text.as_str();
-        let lines = if preview_width(whole, font) <= self.room(y, obstacles, readings) {
+        let original_room = self.room(y, obstacles, readings);
+        let lines = if preview_width(whole, font) <= original_room {
             vec![whole]
         } else if let Some((voltage, current)) = whole.split_once(" · ") {
             vec![voltage, current]
@@ -701,7 +717,11 @@ impl Reading {
             };
             let y = y + step * font * 1.2;
             let natural = preview_width(line, font);
-            let room = self.room(y, obstacles, readings);
+            let room = if step == 0.0 {
+                original_room
+            } else {
+                self.room(y, obstacles, readings)
+            };
             // shortcut: never narrower than 60%, so crowded imported scenes stay
             // legible but may overlap. Widen the layout pitch if that happens.
             let squeeze = (natural > room).then(|| room.max(0.6 * natural));
@@ -732,6 +752,21 @@ impl Reading {
 #[cfg(test)]
 mod reading_tests {
     use super::{Bounds, Reading};
+
+    #[test]
+    fn a_split_horizontal_reading_rechecks_clearance_above_the_original_line() {
+        let reading = Reading {
+            text: "4.5 V · 4.5 mA".into(),
+            at: [0., 0.],
+            horizontal: true,
+            font: 10.,
+        };
+        let svg = reading.draw(&[[16., -2., 20., 2.]], &[], &mut Bounds(None));
+        let lines: Vec<_> = svg.split_terminator("</text>").collect();
+        assert_eq!(lines.len(), 2);
+        assert!(!lines[0].contains("textLength"));
+        assert!(lines[1].contains(r#"textLength="28""#));
+    }
 
     #[test]
     fn a_line_too_wide_on_its_own_is_narrowed_to_the_gap() {

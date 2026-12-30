@@ -377,9 +377,11 @@ dependencies = [
 name = "plzdiagram-export"
 version = "0.0.1"
 dependencies = [
+ "bytemuck",
  "epaint_default_fonts",
  "plzdiagram-core",
  "plzdiagram-domains",
+ "png",
  "resvg",
  "same-file",
  "serde_json",

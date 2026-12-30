@@ -1,18 +1,20 @@
-from dataclasses import dataclass
+from . import _native as _native
 
-from . import _native
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from ._api import Issue, validate
 
 __all__ = ["Issue", "validate"]
 
 
-@dataclass(frozen=True, slots=True)
-class Issue:
-    code: str
-    path: str
-    message: str
-    hint: str = ""
+def __getattr__(name):
+    if name in __all__:
+        from . import _api
+
+        value = globals()[name] = getattr(_api, name)
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def validate(spec_json: str) -> list[Issue]:
-    """Return structural and domain issues. Malformed specifications raise ValueError."""
-    return [Issue(*fields) for fields in _native.validate_json(spec_json)]
+def __dir__():
+    return sorted({*globals(), *__all__})

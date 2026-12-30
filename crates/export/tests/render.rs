@@ -157,3 +157,29 @@ fn cli_formats_options_and_atomic_failures() {
         assert_eq!(read("out.svg"), svg);
     }
 }
+
+#[test]
+fn validate_only_reports_issues_without_requiring_drawable_geometry() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("input.json");
+    let check = |text: &str| {
+        fs::write(&path, text).unwrap();
+        Command::new(env!("CARGO_BIN_EXE_render"))
+            .arg("--validate")
+            .arg(&path)
+            .output()
+            .unwrap()
+    };
+    let valid = check(r#"{"domain":"electrical","nodes":[]}"#);
+    assert!(valid.status.success());
+    assert_eq!(valid.stdout, b"[]\n");
+    let broken = check(include_str!("../../../examples/broken/led_resistor.json"));
+    assert_eq!(broken.status.code(), Some(1));
+    let issues: serde_json::Value = serde_json::from_slice(&broken.stdout).unwrap();
+    assert_eq!(issues[0]["code"], "unknown_port");
+    assert_eq!(issues[0]["path"], "/edges/1/to");
+    let malformed = check("{");
+    assert_eq!(malformed.status.code(), Some(2));
+    assert!(malformed.stdout.is_empty());
+    assert!(!malformed.stderr.is_empty());
+}
