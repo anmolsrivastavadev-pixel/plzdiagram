@@ -48,7 +48,7 @@ Built:
   `examples/electrical/series-loop.svg` and `parallel.svg`. Regenerate with
   `UPDATE_GOLDEN=1 cargo test --locked` and inspect the result before committing.
 - Python wheel (PyO3 + maturin): the library, `plz` and `plzdiagram`. The library has
-  `validate`, `render`, `save`, `catalog`, the `Diagram` builder and `DiagramError`,
+  `validate`, `render`, `save`, `operating_point`, `catalog`, `schema`, the `Diagram` builder and `DiagramError`,
   which carries the issues when a diagram cannot be drawn. See docs/python.md.
   `validate` reports every circuit that cannot be drawn. Saved CLI edits use
   `validate_edit` and the desktop editor uses `validate_draft`, which accept unfinished circuits.
@@ -103,7 +103,7 @@ removed when the core moved to Rust.
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
                    Exporter traits
 crates/domains/    Rust: built-in catalogs and validation, electrical/flowchart/math layout.rs and svg.rs,
-                   shared SVG canvas, bin/schemas.rs (writes schemas/)
+                   shared SVG canvas, schema.rs, bin/schemas.rs (writes schemas/)
 crates/export/     Rust: export options, native encoders, file output and bin/render.rs
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
 python/plzdiagram/ Python: _api.py (library), edits.py (shared by library and CLI), _output.py,
