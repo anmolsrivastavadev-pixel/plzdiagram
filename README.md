@@ -33,7 +33,7 @@ The CLI also accepts a limited set of English descriptions offline. The caller h
 
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references, electrical pins, properties,
-meter wiring, nominal DC circuit checks, and flowchart node types, properties
+meter wiring, open or shorted circuits, nominal DC circuit checks, and flowchart node types, properties
 and transition rules. Nominal physics problems are diagnostics: a structurally
 valid circuit still lays out and renders while they are shown.
 The Rust core lays out series-parallel circuits, five-resistor Wheatstone bridges,
@@ -133,11 +133,19 @@ uv run maturin build --locked --out dist
 ```
 
 ```python
-from pathlib import Path
-from plzdiagram import validate
+from plzdiagram import Diagram
 
-issues = validate(Path("examples/hello.json").read_text(encoding="utf-8"))
+d = Diagram("electrical")
+d.add("B", "battery", voltage_v=9)
+d.add("R", "resistor", resistance_ohm=470)
+d.connect("B.positive", "R.a")
+d.connect("R.b", "B.negative")
+d.save("loop.svg")
 ```
+
+The library also has `catalog`, `validate`, `render` and `save`. The last three accept a
+dict, a JSON string or a `Diagram`. If a diagram cannot be drawn, `DiagramError`
+carries the list of issues. See the [Python guide](docs/python.md).
 
 `plz validate` and `plzdiagram validate` write a JSON list of issues to
 standard output. Each issue has a code, a JSON Pointer path, a message, and
@@ -151,7 +159,7 @@ the checker points to that wire's `from` or `to` field and lists
 `light.anode` and `light.cathode` as replacements. Use the `custom` placeholder for a whole-node connection without pins. Domains without a catalog still
 accept nonempty port names.
 
-**Migration** — `validate(json_text)` replaces the prototype `Diagram` and
+**Migration** — The current `Diagram` replaces the prototype class and
 Pydantic model imports. Unknown fields outside `props` are rejected. The old
 catalog loader, optional engines, and MCP
 placeholder have been removed.
@@ -245,8 +253,8 @@ A new diagram defaults to `electrical`. Each edit checks the spec before
 saving. You can leave a circuit unfinished between commands. In particular,
 `add` and `connect` let you wire a meter one lead at a time. Once both leads
 are connected, the edit must pass the meter wiring checks. `validate` and
-`render` always require both leads. Rendering also checks that the wiring
-forms a supported circuit.
+`render` always require both leads. Both also check that the wiring forms a
+supported circuit, so they report open loops, shorted parts and a missing battery.
 
 ```sh
 plz new second --from examples/electrical/series-loop.json
