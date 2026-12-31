@@ -69,7 +69,8 @@ Built:
   flowchart from any document. Electrical editing adds pin-targeted series insertion,
   parallel insertion, ground taps, branch duplication, deletion/rotation/replacement,
   reference-safe renaming, undo/redo and a component inspector for labels and catalog-backed
-  properties. Flowcharts use the same JSON editor, diagnostics, selection, inspector editing
+  properties, with sliders for battery voltage and resistor or lamp resistance.
+  Flowcharts use the same JSON editor, diagnostics, selection, inspector editing
   of type, ID and label, pan/zoom, file and export workflow. Add flowchart nodes
   from the catalog and delete them together with their incident transitions.
   Select an arrow or its label to change or delete a transition. The inspector

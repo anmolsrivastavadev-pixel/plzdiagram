@@ -31,6 +31,7 @@ import {
   replacePartKind,
   rotatePart,
   setTransition,
+  sliderStops,
   specDropPath,
   starterDiagram,
   starterFlowchartSpec,
@@ -924,4 +925,15 @@ test("saveSnapshot writes nothing when the pending edit cannot be applied", asyn
     async () => assert.fail("must not write"),
   );
   assert.equal(saved, undefined);
+});
+
+test("sliders stop at standard resistances and half volts, and only where dragging helps", () => {
+  const ohms = sliderStops("resistor", "resistance_ohm")!;
+  assert.deepEqual([ohms[0], ohms.at(-1), ohms.length], [1, 1_000_000, 73]);
+  for (const value of [4.7, 100, 220, 470, 1_000, 4_700, 820_000]) assert.ok(ohms.includes(value));
+  assert.ok(ohms.every((value, index) => index === 0 || value > ohms[index - 1]!));
+  const volts = sliderStops("battery", "voltage_v")!;
+  assert.deepEqual([volts[0], volts.at(-1), volts.includes(1.5), volts.includes(9)], [0, 24, true, true]);
+  assert.equal(sliderStops("battery", "internal_resistance_ohm"), undefined);
+  assert.equal(sliderStops("inductor", "resistance_ohm"), undefined);
 });
