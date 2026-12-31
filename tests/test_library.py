@@ -2,13 +2,24 @@
 
 import json
 import pickle
+import struct
 from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
 
 import plzdiagram
-from plzdiagram import Diagram, DiagramError, Issue, catalog, render, save, validate
+from plzdiagram import (
+    Diagram,
+    DiagramError,
+    Issue,
+    catalog,
+    operating_point,
+    render,
+    save,
+    schema,
+    validate,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 LOOP = ROOT / "examples/electrical/series-loop.json"
@@ -266,3 +277,69 @@ def test_guide_examples_run(tmp_path, monkeypatch):
     for block in blocks:
         exec(block, names)  # noqa: S102
     assert {"lamp.svg", "review.pdf"} <= {path.name for path in tmp_path.iterdir()}
+
+
+def test_drawing_options_change_only_the_presentation(tmp_path):
+    d = loop()
+
+    def size(png):
+        return struct.unpack(">II", png[16:24])
+
+    width, height = size(d.render("png"))
+    assert size(d.render("png", scale=2)) == (width * 2, height * 2)
+    assert size(d.render("png", width=300))[0] == 300
+
+    assert b"mA" not in d.render()
+    assert b"mA" in d.render(show_values=True)
+    titled = Diagram.from_dict({**d.to_dict(), "title": "Night light"})
+    drawing = titled.render(show_title=True, caption="Lab 1").decode()
+    assert ">Night light<" in drawing and ">Lab 1<" in drawing
+    assert b"#102030" in d.render(background="#102030")
+    assert d.render(background="transparent") != d.render()
+    d.save(tmp_path / "big.png", scale=2)
+    assert (tmp_path / "big.png").read_bytes() == d.render("png", scale=2)
+
+
+@pytest.mark.parametrize(
+    "format,options,message",
+    [
+        ("svg", {"scale": 0}, "scale"),
+        ("svg", {"width": 0}, "width"),
+        ("svg", {"background": "red"}, "#rrggbb"),
+        ("json", {"show_title": True}, "layout JSON"),
+    ],
+)
+def test_invalid_options_name_the_problem(format, options, message):
+    with pytest.raises(ValueError, match=message) as caught:
+        loop().render(format, **options)
+    assert not isinstance(caught.value, DiagramError)
+    with pytest.raises(TypeError, match="zoom"):
+        loop().render(zoom=2)
+
+
+def test_operating_point_solves_a_circuit():
+    d = loop()
+    d.edit("R", resistance_ohm=450)
+    point = d.operating_point()
+    assert point["status"] == "complete"
+    assert point["load_resistance_ohm"] == pytest.approx(450)
+    assert point["parts"]["R"] == pytest.approx({"voltage_v": 9, "current_a": 0.02})
+    assert point["parts"]["B"]["current_a"] == pytest.approx(-0.02)
+    assert point["wire_voltages"] == pytest.approx([9, 0])
+    assert operating_point(d.to_dict()) == operating_point(d.to_json()) == point
+
+    d.edit("R", resistance_ohm=None)
+    assert d.operating_point()["status"] == "incomplete"
+    assert open_loop().operating_point()["parts"] == {}
+    assert Diagram("flowchart").operating_point()["status"] == "incomplete"
+
+
+def test_schema_matches_the_published_file():
+    published = json.loads((ROOT / "schemas/spec.schema.json").read_text("utf-8"))
+    assert schema() == published
+    assert Draft202012Validator(schema()).is_valid(loop().to_dict())
+
+
+def test_notebooks_show_the_drawing():
+    assert loop()._repr_svg_() == loop().render().decode()
+    assert open_loop()._repr_svg_() is None
