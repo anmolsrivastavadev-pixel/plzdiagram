@@ -56,15 +56,24 @@ pub(super) fn engineering_text(value: f64, unit: &str) -> String {
 }
 
 pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
-    validate_checks(spec, issues, true);
+    validate_structure(spec, issues);
+    if issues.is_empty() {
+        physics::check(spec, issues);
+        // Report wiring that cannot be drawn next to any nominal findings.
+        issues.extend(layout::check(spec));
+    }
+}
+
+/// Checks for a circuit that is still being built, where parts may be unwired.
+pub(super) fn validate_draft(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
+    validate_structure(spec, issues);
+    if issues.is_empty() {
+        physics::check(spec, issues);
+    }
 }
 
 /// Validation needed before geometry, excluding nominal physics plausibility checks.
 pub(super) fn validate_structure(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
-    validate_checks(spec, issues, false);
-}
-
-fn validate_checks(spec: &DiagramSpec, issues: &mut Vec<Issue>, include_physics: bool) {
     for (index, node) in spec.nodes.iter().enumerate() {
         if !valid_id(&node.id) {
             issues.push(issue(
@@ -92,9 +101,6 @@ fn validate_checks(spec: &DiagramSpec, issues: &mut Vec<Issue>, include_physics:
     }
     if issues.is_empty() {
         topology::check(spec, issues);
-    }
-    if include_physics && issues.is_empty() {
-        physics::check(spec, issues);
     }
 }
 
