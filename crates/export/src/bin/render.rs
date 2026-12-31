@@ -4,7 +4,7 @@ use std::{collections::BTreeSet, io, path::Path, process::ExitCode};
 
 use plzdiagram_core::{DiagramSpec, Issue};
 use plzdiagram_domains::{resolve_layout, validate};
-use plzdiagram_export::{ExportError, ExportFormat, ExportOptions};
+use plzdiagram_export::{ExportError, ExportFormat, ExportOptions, parse_color};
 use same_file::Handle;
 
 const USAGE: &str = "usage: render --validate <spec.json>
@@ -78,14 +78,9 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             "--pretty" => options.pretty = true,
             "--transparent" => options.canvas.background = None,
             "--background" => {
-                let color = value()?
-                    .strip_prefix('#')
-                    .filter(|s| s.len() == 6 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+                let color = parse_color(value()?)
                     .ok_or("use --background '#rrggbb', for example '#ffffff'")?;
-                let [_, r, g, b] = u32::from_str_radix(color, 16)
-                    .map_err(|e| e.to_string())?
-                    .to_be_bytes();
-                options.canvas.background = Some([r, g, b]);
+                options.canvas.background = Some(color);
             }
             _ => return Err(format!("unknown option {arg}\n{USAGE}")),
         }

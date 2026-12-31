@@ -52,6 +52,15 @@ impl fmt::Display for ExportError {
 
 impl std::error::Error for ExportError {}
 
+/// Parse a `#rrggbb` color.
+pub fn parse_color(text: &str) -> Option<[u8; 3]> {
+    let hex = text
+        .strip_prefix('#')
+        .filter(|s| s.len() == 6 && s.bytes().all(|c| c.is_ascii_hexdigit()))?;
+    let [_, r, g, b] = u32::from_str_radix(hex, 16).ok()?.to_be_bytes();
+    Some([r, g, b])
+}
+
 #[derive(Default, Debug, Clone, Copy)]
 pub struct ExportOptions {
     pub canvas: Canvas,
