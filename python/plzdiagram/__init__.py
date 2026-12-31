@@ -1,18 +1,41 @@
-from dataclasses import dataclass
+"""Build, check and draw diagrams. See docs/python.md for a guide."""
 
-from . import _native
+from . import _native as _native
 
-__all__ = ["Issue", "validate"]
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from ._api import (
+        Component,
+        Diagram,
+        DiagramError,
+        Issue,
+        catalog,
+        render,
+        save,
+        validate,
+    )
+
+__all__ = [
+    "Component",
+    "Diagram",
+    "DiagramError",
+    "Issue",
+    "catalog",
+    "render",
+    "save",
+    "validate",
+]
 
 
-@dataclass(frozen=True, slots=True)
-class Issue:
-    code: str
-    path: str
-    message: str
-    hint: str = ""
+# Loading the API on first use keeps the commands quick to start.
+def __getattr__(name: str) -> object:
+    if name in __all__:
+        from . import _api
+
+        value = globals()[name] = getattr(_api, name)
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def validate(spec_json: str) -> list[Issue]:
-    """Return structural and domain issues. Malformed specifications raise ValueError."""
-    return [Issue(*fields) for fields in _native.validate_json(spec_json)]
+def __dir__() -> list[str]:
+    return sorted({*globals(), *__all__})
