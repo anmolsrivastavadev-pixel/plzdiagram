@@ -8,7 +8,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from os import PathLike
 from pathlib import Path
-from typing import Any, Literal, TypeAlias, TypedDict
+from typing import Any, Literal, TypeAlias, TypedDict, Unpack
 
 from . import _native, edits
 from ._output import write_output
@@ -34,6 +34,37 @@ class Component(TypedDict):
     ports: list[str]
     # Maps a property name to its rule: a description or a list of choices.
     properties: dict[str, str | list[str]]
+
+
+class DrawingOptions(TypedDict, total=False):
+    """How to present a drawing. None of these change the diagram."""
+
+    width: int  # pixels, before scale
+    height: int
+    scale: float
+    padding: float
+    background: str  # "#rrggbb" or "transparent"
+    show_title: bool
+    caption: str
+    show_values: bool  # nominal voltages and currents on a circuit
+    high_contrast: bool
+    large_text: bool
+
+
+class PartValues(TypedDict):
+    """Values from a part's first catalog port to its second. None if unknown."""
+
+    voltage_v: float | None
+    current_a: float | None
+
+
+class OperatingPoint(TypedDict):
+    """Nominal DC values. They are only filled in when status is "complete"."""
+
+    status: Literal["complete", "incomplete", "short"]
+    parts: dict[str, PartValues]
+    wire_voltages: list[float | None]  # one for each edge, in order
+    load_resistance_ohm: float | None
 
 
 class DiagramError(ValueError):
@@ -124,11 +155,25 @@ class Diagram:
     def validate(self) -> list[Issue]:
         return validate(self)
 
-    def render(self, format: Format = "svg") -> bytes:
-        return render(self, format)
+    def render(
+        self, format: Format = "svg", **options: Unpack[DrawingOptions]
+    ) -> bytes:
+        return render(self, format, **options)
 
-    def save(self, path: str | PathLike[str]) -> None:
-        save(self, path)
+    def save(
+        self, path: str | PathLike[str], **options: Unpack[DrawingOptions]
+    ) -> None:
+        save(self, path, **options)
+
+    def operating_point(self) -> OperatingPoint:
+        return operating_point(self)
+
+    def _repr_svg_(self) -> str | None:
+        """Draw the diagram in a notebook, or fall back to its repr."""
+        try:
+            return self.render().decode()
+        except ValueError:
+            return None
 
     def _edit(self, change: Callable[..., None], *args: Any, **options: Any) -> None:
         # A failed edit must leave the diagram unchanged. Copying the options
@@ -154,19 +199,25 @@ def validate(spec: Spec) -> list[Issue]:
     return [Issue(*fields) for fields in _native.validate_json(_text(spec))]
 
 
-def render(spec: Spec, format: Format = "svg") -> bytes:
+def render(
+    spec: Spec, format: Format = "svg", **options: Unpack[DrawingOptions]
+) -> bytes:
     """Draw as "svg", "png" or "pdf", or return the resolved layout as "json".
 
-    Raise DiagramError if the diagram cannot be drawn. Malformed specifications
-    and unknown formats raise ValueError.
+    See DrawingOptions for the size, color and text settings. A layout has none.
+
+    Raise DiagramError if the diagram cannot be drawn. Malformed specifications,
+    unknown formats and invalid options raise ValueError.
     """
-    ok, result = _native.process_json(_text(spec).encode(), True, format)
+    ok, result = _native.render_json(_text(spec).encode(), format, **options)
     if not ok:
         raise DiagramError(Issue(**fields) for fields in json.loads(result))
     return result
 
 
-def save(spec: Spec, path: str | PathLike[str]) -> None:
+def save(
+    spec: Spec, path: str | PathLike[str], **options: Unpack[DrawingOptions]
+) -> None:
     """Render to a file. The extension picks the format; .json holds the layout.
 
     An existing file is kept if rendering fails. The file a Diagram was loaded
@@ -176,11 +227,29 @@ def save(spec: Spec, path: str | PathLike[str]) -> None:
     if not output.suffix:
         raise ValueError(f"{output}: add a .svg, .png, .pdf or .json extension")
     # Rust reports an unknown extension along with the supported ones.
-    data = render(spec, output.suffix[1:])  # type: ignore[arg-type]
+    data = render(spec, output.suffix[1:], **options)  # type: ignore[arg-type]
     source = spec._source if isinstance(spec, Diagram) else None
     if source is not None and not source.exists():
         source = None
     write_output(output, source, data)
+
+
+def operating_point(spec: Spec) -> OperatingPoint:
+    """Calculate a circuit's nominal voltages and currents.
+
+    This is a textbook DC model with ideal wires. The status is "incomplete" when
+    a value is missing or the circuit has a part it cannot solve, such as an LED.
+    """
+    point: OperatingPoint = json.loads(
+        _native.operating_point_json(_text(spec).encode())
+    )
+    return point
+
+
+def schema() -> dict[str, Any]:
+    """Return the JSON Schema for specs, to give to an AI or a JSON validator."""
+    result: dict[str, Any] = json.loads(_native.schema_json())
+    return result
 
 
 def catalog(domain: str | None = None) -> list[Component]:
@@ -203,5 +272,19 @@ def _text(spec: Spec, indent: int | None = None) -> str:
 
 
 # Pickles and reprs name the public module.
-for _item in (Component, Diagram, DiagramError, Issue, catalog, render, save, validate):
+for _item in (
+    Component,
+    Diagram,
+    DiagramError,
+    DrawingOptions,
+    Issue,
+    OperatingPoint,
+    PartValues,
+    catalog,
+    operating_point,
+    render,
+    save,
+    schema,
+    validate,
+):
     _item.__module__ = "plzdiagram"
