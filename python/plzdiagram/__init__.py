@@ -8,10 +8,15 @@ if TYPE_CHECKING:
         Component,
         Diagram,
         DiagramError,
+        DrawingOptions,
         Issue,
+        OperatingPoint,
+        PartValues,
         catalog,
+        operating_point,
         render,
         save,
+        schema,
         validate,
     )
 
@@ -19,10 +24,15 @@ __all__ = [
     "Component",
     "Diagram",
     "DiagramError",
+    "DrawingOptions",
     "Issue",
+    "OperatingPoint",
+    "PartValues",
     "catalog",
+    "operating_point",
     "render",
     "save",
+    "schema",
     "validate",
 ]
 
