@@ -200,6 +200,15 @@ pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
     })
 }
 
+/// Report wiring that cannot be drawn, such as open loops and shorted parts.
+/// The spec must already pass the structural checks.
+pub(super) fn check(spec: &DiagramSpec) -> Vec<Issue> {
+    connect(spec)
+        .and_then(|circuit| reduce(spec, &circuit))
+        .err()
+        .unwrap_or_default()
+}
+
 fn unsupported(path: String, message: String, fix: &str) -> Issue {
     let hint = format!("{fix} {HINT}");
     let code = "unsupported_topology";
