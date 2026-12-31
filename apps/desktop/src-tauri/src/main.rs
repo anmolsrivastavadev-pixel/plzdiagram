@@ -39,7 +39,8 @@ fn parse_spec(source: &str) -> Result<DiagramSpec, CommandError> {
 #[tauri::command]
 fn validate_spec(source: &str) -> Result<Vec<Issue>, CommandError> {
     let spec = parse_spec(source)?;
-    Ok(plzdiagram_domains::validate(&spec))
+    // Rendering reports wiring that cannot be drawn, so half-built circuits stay editable.
+    Ok(plzdiagram_domains::validate_draft(&spec))
 }
 
 #[tauri::command]

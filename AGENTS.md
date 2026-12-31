@@ -47,8 +47,12 @@ Built:
   formats use the electrical or flowchart SVG renderer. Keep the default SVG byte-stable against
   `examples/electrical/series-loop.svg` and `parallel.svg`. Regenerate with
   `UPDATE_GOLDEN=1 cargo test --locked` and inspect the result before committing.
-- Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]`,
-  `plz` and `plzdiagram`. Both commands validate and render files, inline JSON,
+- Python wheel (PyO3 + maturin): the library, `plz` and `plzdiagram`. The library has
+  `validate`, `render`, `save`, `operating_point`, `catalog`, `schema`, the `Diagram` builder and `DiagramError`,
+  which carries the issues when a diagram cannot be drawn. See docs/python.md.
+  `validate` reports every circuit that cannot be drawn. Saved CLI edits use
+  `validate_edit` and the desktop editor uses `validate_draft`, which accept unfinished circuits.
+  Both commands validate and render files, inline JSON,
   stdin or named diagrams in the current directory's `.plz/diagrams.db`.
   Output defaults to SVG. The output extension or `--format` selects SVG, PNG,
   PDF or resolved layout JSON.
@@ -99,10 +103,11 @@ removed when the core moved to Rust.
 crates/core/       Rust: model.rs (spec + layout types), validate.rs, Domain and
                    Exporter traits
 crates/domains/    Rust: built-in catalogs and validation, electrical/flowchart/math layout.rs and svg.rs,
-                   shared SVG canvas, bin/schemas.rs (writes schemas/)
+                   shared SVG canvas, schema.rs, bin/schemas.rs (writes schemas/)
 crates/export/     Rust: export options, native encoders, file output and bin/render.rs
 crates/python/     Rust: PyO3 bridge, builds plzdiagram._native
-python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py, workspace.py
+python/plzdiagram/ Python: _api.py (library), edits.py (shared by library and CLI), _output.py,
+                   cli.py, workspace.py, _native.pyi (types for the Rust bridge)
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates

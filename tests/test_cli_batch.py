@@ -133,7 +133,7 @@ def test_library_api_loads_on_first_use():
         "import sys, plzdiagram.cli\n"
         "assert 'plzdiagram._api' not in sys.modules\n"
         "from plzdiagram import *\n"
-        'assert validate(\'{"domain":"electrical","nodes":[]}\') == []\n'
+        'assert validate(\'{"domain":"flowchart","nodes":[]}\') == []\n'
     )
     subprocess.run([sys.executable, "-c", script], check=True)
     assert {"Issue", "validate"} <= set(dir(plzdiagram))

@@ -1,11 +1,10 @@
-import os
-import stat
 import sys
 from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
 from . import _native
+from ._output import write_output
 
 
 # A batch parses every line with the same parser.
@@ -112,38 +111,6 @@ def read_spec(source):
     return path.read_bytes(), path
 
 
-def write_output(output, source, data):
-    from tempfile import TemporaryDirectory
-
-    try:
-        dest = output.lstat()
-    except FileNotFoundError:
-        dest = None
-    if dest is not None:
-        from .workspace import DATABASE
-
-        if (
-            not stat.S_ISREG(dest.st_mode)
-            or not dest.st_mode & 0o222
-            or not os.access(output, os.W_OK)
-        ):
-            raise ValueError(f"{output}: choose a writable regular file for output")
-        if source is not None and os.path.samestat(dest, os.stat(source)):
-            raise ValueError(
-                f"{output}: choose an output path different from the input"
-            )
-        if DATABASE.exists() and output.samefile(DATABASE):
-            raise ValueError(f"choose an output path different from {DATABASE}")
-
-    # A private directory lets the OS apply the normal file creation mask.
-    with TemporaryDirectory(dir=output.parent) as directory:
-        temp = Path(directory) / "drawing"
-        temp.write_bytes(data)
-        if dest is not None and os.name == "posix":
-            temp.chmod(dest.st_mode & 0o777)
-        temp.replace(output)
-
-
 def process(data, render=False, output=None, source=None, output_format=None):
     if output_format is None and output and output.suffix:
         output_format = output.suffix[1:]
@@ -161,11 +128,12 @@ def process(data, render=False, output=None, source=None, output_format=None):
 def print_catalog(args):
     import json
 
+    from ._api import catalog
+
     entries = [
         item
-        for item in json.loads(_native.catalog_json())
-        if (args.kind is None or item["kind"] == args.kind)
-        and (args.domain is None or item["domain"] == args.domain)
+        for item in catalog(args.domain)
+        if args.kind is None or item["kind"] == args.kind
     ]
     if not entries:
         raise ValueError("no matching component. Run plz catalog to see all types.")
@@ -249,7 +217,7 @@ def run_command(args):
             from .workspace import valid
 
             data = _native.prompt_json(args.text)
-            if not valid(data):
+            if not valid(data, draft=True):
                 return 1
             if args.output is not None:
                 return process(data, True, args.output)

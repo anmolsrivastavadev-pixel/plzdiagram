@@ -43,7 +43,7 @@ def execute(db, args, seed):
             if seed is None:
                 blank = {"domain": args.domain, "nodes": [], "edges": []}
                 seed = json.dumps(blank).encode()
-            if not valid(seed):
+            if not valid(seed, draft=True):
                 return 1
             try:
                 db.execute("INSERT INTO diagrams(name,spec) VALUES (?,?)", (name, seed))
@@ -116,10 +116,10 @@ def push(db, name, stack, data):
     )
 
 
-def valid(data, *, editing=False):
+def valid(data, *, editing=False, draft=False):
     if data.lstrip().startswith(b"["):
         raise ValueError("expected a JSON object matching spec.schema.json")
-    ok, issues = _native.process_json(data, False, editing=editing)
+    ok, issues = _native.process_json(data, False, editing=editing, draft=draft)
     if not ok:
         sys.stdout.buffer.writelines((issues, b"\n"))
     return ok

@@ -20,8 +20,8 @@ target/release/render examples/electrical/series-loop.json out.svg
 ```
 
 Validation prints the JSON issue list and exits with 0 for valid input, 1 for
-diagram issues or 2 for an input error. It accepts incomplete circuits that
-pass validation even when they cannot be drawn yet. Rendering supports electrical,
+diagram issues or 2 for an input error. Circuits that cannot be drawn, such as
+open loops, are reported as issues. Rendering supports electrical,
 flowchart and math specs.
 The library accepts a borrowed `ResolvedLayout` directly.
 

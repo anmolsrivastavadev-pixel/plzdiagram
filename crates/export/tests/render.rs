@@ -159,7 +159,7 @@ fn cli_formats_options_and_atomic_failures() {
 }
 
 #[test]
-fn validate_only_reports_issues_without_requiring_drawable_geometry() {
+fn validate_only_reports_issues_without_drawing() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("input.json");
     let check = |text: &str| {
@@ -170,9 +170,15 @@ fn validate_only_reports_issues_without_requiring_drawable_geometry() {
             .output()
             .unwrap()
     };
-    let valid = check(r#"{"domain":"electrical","nodes":[]}"#);
+    let valid = check(include_str!(
+        "../../../examples/electrical/series-loop.json"
+    ));
     assert!(valid.status.success());
     assert_eq!(valid.stdout, b"[]\n");
+    let unfinished = check(r#"{"domain":"electrical","nodes":[]}"#);
+    assert_eq!(unfinished.status.code(), Some(1));
+    let issues: serde_json::Value = serde_json::from_slice(&unfinished.stdout).unwrap();
+    assert_eq!(issues[0]["code"], "unsupported_topology");
     let broken = check(include_str!("../../../examples/broken/led_resistor.json"));
     assert_eq!(broken.status.code(), Some(1));
     let issues: serde_json::Value = serde_json::from_slice(&broken.stdout).unwrap();

@@ -96,7 +96,9 @@ def test_every_component_accepts_its_documented_arguments():
                     props["reading_a"] = 9 / 301
                 meter["props"] = props
             SCHEMA.validate(spec)
-            assert validate(json.dumps(spec)) == [], kind
+            # A lone part is an open circuit, but its arguments are fine.
+            codes = {issue.code for issue in validate(json.dumps(spec))}
+            assert codes <= {"unsupported_topology"}, kind
 
 
 def test_cli_repair_for_misplaced_probe(tmp_path):
