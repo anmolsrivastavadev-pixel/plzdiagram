@@ -126,7 +126,7 @@ def test_electrical_port_repairs_work_in_library_and_cli(tmp_path):
 @pytest.mark.parametrize(
     "endpoint,code,repair",
     [
-        ("r", None, None),
+        ("r", "missing_port", "r.a"),
         ("r.", "unknown_port", "r.a"),
         ("r.a.extra", "unknown_port", "r.b"),
         ("r.A", "unknown_port", "r.a"),
@@ -141,12 +141,12 @@ def test_endpoint_resolution(endpoint, code, repair):
         "edges": [{"from": endpoint, "to": "x"}],
     }
     issues = validate(json.dumps(spec))
-    if code is None:
-        assert issues == []
-    else:
-        (issue,) = issues
-        assert (issue.code, issue.path) == (code, "/edges/0/from")
-        assert repair in issue.hint
+    if code == "missing_port":
+        # The name resolves, so the unfinished wiring is reported as well.
+        issues = [issue for issue in issues if issue.path.startswith("/edges")]
+    (issue,) = issues
+    assert (issue.code, issue.path) == (code, "/edges/0/from")
+    assert repair in issue.hint
 
 
 def test_flowchart_validation_and_example_schema():
