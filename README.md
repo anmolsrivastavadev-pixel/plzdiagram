@@ -146,9 +146,9 @@ d.connect("R.b", "B.negative")
 d.save("loop.svg")
 ```
 
-The library also has `catalog`, `validate`, `render` and `save`. The last three accept a
-dict, a JSON string or a `Diagram`. If a diagram cannot be drawn, `DiagramError`
-carries the list of issues. See the [Python guide](docs/python.md).
+The functions `validate`, `render`, `save` and `operating_point` accept a dict, a JSON
+string or a `Diagram`. `catalog` lists the parts and `schema` returns the input
+format. If a diagram cannot be drawn, `DiagramError` carries the list of issues. See the [Python guide](docs/python.md).
 
 `plz validate` and `plzdiagram validate` write a JSON list of issues to
 standard output. Each issue has a code, a JSON Pointer path, a message, and
