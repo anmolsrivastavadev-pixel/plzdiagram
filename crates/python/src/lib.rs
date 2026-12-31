@@ -2,7 +2,7 @@ mod catalog;
 mod prompt;
 
 use plzdiagram_core::DiagramSpec;
-use plzdiagram_domains::{resolve_layout, validate, validate_edit};
+use plzdiagram_domains::{resolve_layout, validate, validate_draft, validate_edit};
 use plzdiagram_export::{ExportError, ExportFormat, ExportOptions, Exporter};
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
 
@@ -29,13 +29,14 @@ fn validate_json(text: &str) -> PyResult<Vec<Diagnostic>> {
 }
 
 /// Keep CLI input and output as bytes across the Python boundary.
-#[pyfunction(signature = (data, render, format=None, *, editing=false))]
+#[pyfunction(signature = (data, render, format=None, *, editing=false, draft=false))]
 fn process_json<'py>(
     py: Python<'py>,
     data: &[u8],
     render: bool,
     format: Option<&str>,
     editing: bool,
+    draft: bool,
 ) -> PyResult<(bool, Bound<'py, PyBytes>)> {
     let spec = parse(data)?;
     let issues = if render {
@@ -58,6 +59,8 @@ fn process_json<'py>(
         }
     } else if editing {
         validate_edit(&spec)
+    } else if draft {
+        validate_draft(&spec)
     } else {
         validate(&spec)
     };
