@@ -297,3 +297,26 @@ def test_catalog_is_available_outside_a_workspace(plz, tmp_path):
     plz("catalog", "missing", status=2)
     plz("-d", "example", "catalog", status=2)
     assert not (tmp_path / ".plz").exists()
+
+
+def test_explicit_file_commands_skip_workspace_parser(monkeypatch, tmp_path, capfd):
+    from plzdiagram import cli
+
+    def unexpected_parser(prog):
+        pytest.fail(f"{prog} built the workspace parser for a file command")
+
+    monkeypatch.setattr(cli, "build_parser", unexpected_parser)
+    assert cli.main(["validate", str(LOOP)]) == 0
+    assert capfd.readouterr().out == "[]\n"
+    dest = tmp_path / "out.svg"
+    assert cli.main(["render", str(LOOP), "--output", str(dest)]) == 0
+    assert dest.read_bytes() == LOOP.with_suffix(".svg").read_bytes()
+    source = tmp_path / "source.json"
+    source.write_bytes(LOOP.read_bytes())
+    assert cli.main(["render", str(source), "-o", str(source)]) == 2
+    assert "different from the input" in capfd.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["validate", "render"])
+def test_explicit_help_still_uses_parser(plz, command):
+    assert b"usage:" in plz(command, "--help").lower()

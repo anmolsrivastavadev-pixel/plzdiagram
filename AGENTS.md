@@ -43,7 +43,7 @@ Built:
   including disconnected graphs and cycles. `flowchart::svg` draws rounded endpoints,
   process rectangles, decision diamonds and orthogonal arrows.
 - Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).
-  Rust `render` supports SVG, PNG, PDF and resolved layout JSON. The drawing
+  Rust `render` supports validation with `--validate`, SVG, PNG, PDF and resolved layout JSON. The drawing
   formats use the electrical or flowchart SVG renderer. Keep the default SVG byte-stable against
   `examples/electrical/series-loop.svg` and `parallel.svg`. Regenerate with
   `UPDATE_GOLDEN=1 cargo test --locked` and inspect the result before committing.
@@ -57,7 +57,8 @@ Built:
   Output defaults to SVG. The output extension or `--format` selects SVG, PNG,
   PDF or resolved layout JSON.
   Named diagrams support add, connect, edit, rename, remove, disconnect and
-  persistent undo/redo. Catalog lists built-in components. Prompt handles a
+  persistent undo/redo. Both commands support `batch FILE` with one JSON argument
+  array per line and stop on the first failure. Catalog lists built-in components. Prompt handles a
   limited set of English circuit and flowchart descriptions. See README.md.
 - Math validation, layout and export for Cartesian points and segments. See schemas/math.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.

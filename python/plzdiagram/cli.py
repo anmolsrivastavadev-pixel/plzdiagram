@@ -1,15 +1,21 @@
-import argparse
-import json
 import sys
+from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
-from . import _native, edits
+from . import _native
 from ._output import write_output
 
 
-def parse_args(argv):
+# A batch parses every line with the same parser.
+@lru_cache(maxsize=1)
+def build_parser(prog):
+    import argparse
+
+    from . import edits
+
     parser = argparse.ArgumentParser(
-        prog=Path(sys.argv[0]).stem,
+        prog=prog,
         description="Build diagrams or render a JSON spec with plz SPEC [-o FILE].",
         epilog="SPEC is a file, JSON or - for stdin. Omit for the active diagram.",
     )
@@ -62,13 +68,35 @@ def parse_args(argv):
         "--format",
         help="svg, png, pdf or json (default: output extension or SVG on stdout)",
     )
+    batch = commands.add_parser(
+        "batch",
+        help="run several commands from a file in one process",
+        description="Run one command per line and stop at the first failure. "
+        "Each command saves on its own, so earlier lines are kept.",
+        epilog='Example line: ["add","B","battery","--props","{\\"voltage_v\\":9}"]',
+    )
+    batch.add_argument("file", help="text file with one JSON array of arguments a line")
+    return parser, commands
 
+
+def parse_args(argv):
+    # These explicit forms need no workspace or option parsing. Keep all other
+    # arguments (including help and dash-prefixed paths) on the full parser.
+    match argv:
+        case [("validate" | "render") as command, spec] if not spec.startswith("-"):
+            return SimpleNamespace(command=command, spec=spec)
+        case ["render", spec, "-o" | "--output", output] if not (
+            spec.startswith("-") or output.startswith("-")
+        ):
+            return SimpleNamespace(command="render", spec=spec, output=Path(output))
+
+    parser, commands = build_parser(Path(sys.argv[0]).stem)
     first = argv[0] if argv else "-h"
     if first == "-" or (not first.startswith("-") and first not in commands.choices):
         argv = ["render", *argv]
     args = parser.parse_args(argv or ["-h"])
     has_spec = getattr(args, "spec", None) is not None
-    manages = args.command in ("new", "use", "list", "catalog", "prompt")
+    manages = args.command in ("new", "use", "list", "catalog", "prompt", "batch")
     if args.diagram is not None and (manages or has_spec):
         parser.error("--diagram needs an edit, show, validate or render without SPEC")
     return args
@@ -98,6 +126,8 @@ def process(data, render=False, output=None, source=None, output_format=None):
 
 
 def print_catalog(args):
+    import json
+
     from ._api import catalog
 
     entries = [
@@ -120,8 +150,65 @@ def print_catalog(args):
             print(f"  {key}: {', '.join(rule) if isinstance(rule, list) else rule}")
 
 
+def run_batch(file):
+    prog = Path(sys.argv[0]).stem
+    number = code = 0
+    try:
+        if file == "-":
+            raise ValueError("batch needs a file. Standard input is kept for specs.")
+        with open(file, "rb") as lines:
+            for number, line in enumerate(lines, 1):
+                line = line.rstrip()
+                if not line:
+                    continue
+                try:
+                    args = parse_args(read_command(line))
+                    if args.command == "batch":
+                        raise ValueError("a batch cannot run another batch")
+                    code = run_command(args)
+                except SystemExit as stop:  # argparse exits on --help and bad usage
+                    code = stop.code
+                # Text and binary output share stdout but not a buffer.
+                sys.stdout.flush()
+                if code:
+                    break
+    except (OSError, ValueError) as error:
+        print(f"{prog}: {error}", file=sys.stderr)
+        code = 2
+    if code and number:
+        print(
+            f"{prog}: batch stopped at line {number}. Earlier lines already ran. "
+            "Fix the problem, then run a batch from this line on.",
+            file=sys.stderr,
+        )
+    return code
+
+
+def read_command(line):
+    import json
+
+    try:
+        argv = json.loads(line)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"invalid JSON at column {error.colno}: {error.msg}") from None
+    if (
+        not isinstance(argv, list)
+        or not argv
+        or not all(isinstance(arg, str) for arg in argv)
+    ):
+        raise ValueError(
+            'expected a JSON array of strings such as ["add","R","resistor"]. '
+            "Quote numbers and --props JSON as strings."
+        )
+    return argv
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    return run_batch(args.file) if args.command == "batch" else run_command(args)
+
+
+def run_command(args):
     try:
         if args.command == "catalog":
             print_catalog(args)

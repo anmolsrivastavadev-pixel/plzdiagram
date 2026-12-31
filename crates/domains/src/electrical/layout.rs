@@ -66,7 +66,7 @@ impl Circuit {
 }
 
 /// A two-terminal block of parts, oriented from its first net to its second.
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) enum Tree {
     /// A part and its port on the block's first net.
     Part(usize, usize),
@@ -85,13 +85,20 @@ impl Tree {
 
     /// Join two blocks, flattening nested blocks of the same kind.
     fn join(self, other: Tree, parallel: bool) -> Tree {
-        let mut items = Vec::new();
-        for tree in [self, other] {
-            match tree {
-                Tree::Parallel(more) if parallel => items.extend(more),
-                Tree::Series(more) if !parallel => items.extend(more),
-                tree => items.push(tree),
+        // Long branches grow one part at a time. Keep their existing allocation.
+        let mut items = match self {
+            Tree::Parallel(items) if parallel => items,
+            Tree::Series(items) if !parallel => items,
+            tree => {
+                let mut items = Vec::with_capacity(2);
+                items.push(tree);
+                items
             }
+        };
+        match other {
+            Tree::Parallel(more) if parallel => items.extend(more),
+            Tree::Series(more) if !parallel => items.extend(more),
+            tree => items.push(tree),
         }
         if parallel {
             Tree::Parallel(items)
@@ -225,7 +232,8 @@ pub(super) fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
     let mut issues = Vec::new();
     let (mut ports, mut batteries) = (Vec::new(), Vec::new());
     for (i, node) in spec.nodes.iter().enumerate() {
-        let (kind, path) = (&node.kind, format!("/nodes/{i}/type"));
+        let kind = &node.kind;
+        let path = || format!("/nodes/{i}/type");
         let part = CATALOG.iter().find(|part| &part.kind == kind);
         match part.map(|part| part.ports.len()) {
             Some(0) if kind == "custom" => {}
@@ -235,7 +243,7 @@ pub(super) fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
                 let hint = format!("Use one of these types: {}.", kinds.join(", "));
                 issues.push(Issue {
                     code: "unknown_component",
-                    path,
+                    path: path(),
                     message,
                     hint,
                 });
@@ -245,7 +253,7 @@ pub(super) fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
             Some(n) => {
                 let message =
                     format!("'{kind}' has {n} pins; the layout places two-pin parts only.");
-                issues.push(unsupported(path, message, "Use a two-pin part here."));
+                issues.push(unsupported(path(), message, "Use a two-pin part here."));
             }
         }
         if kind == SOURCE {
@@ -286,12 +294,12 @@ pub(super) fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
         seen.insert(endpoints, e);
         let mut wire = [(0, 0); 2];
         for (end, field, endpoint) in [(0, "from", &edge.from), (1, "to", &edge.to)] {
-            let path = format!("/edges/{e}/{field}");
+            let path = || format!("/edges/{e}/{field}");
             // Validation has already checked the node and any named port.
             let (id, port) = endpoint.split_once('.').unwrap_or((endpoint, ""));
             let Some(&node) = nodes.get(id) else {
                 issues.push(unsupported(
-                    path,
+                    path(),
                     format!("Cannot wire missing part '{id}'."),
                     "Use an existing part ID or add the missing part.",
                 ));
@@ -312,7 +320,7 @@ pub(super) fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
                     let hint = format!("Use one of these endpoints: {}.", pins.join(", "));
                     issues.push(Issue {
                         code: "missing_port",
-                        path,
+                        path: path(),
                         message,
                         hint,
                     });
@@ -369,7 +377,11 @@ pub(super) fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
         let [a, b] = [a, b].map(|&(node, port)| root(&parent, 2 * node + port));
         parent[a.max(b)] = a.min(b);
     }
-    let nets: Vec<_> = (0..parent.len()).map(|pin| root(&parent, pin)).collect();
+    // Every non-root parent has a smaller index, so it is already flat.
+    for pin in 0..parent.len() {
+        parent[pin] = parent[parent[pin]];
+    }
+    let nets = parent;
     // Additional sources are ordinary oriented two-pin elements during
     // reduction. Keep the first source on the left unless the drawing
     // explicitly grounds a different battery's negative terminal.
@@ -397,17 +409,16 @@ type Link = ([usize; 2], Tree);
 struct ReductionLink {
     ends: [usize; 2],
     tree: Tree,
-    /// Position in the vector reduction would have kept, for deterministic ordering.
-    rank: usize,
     active: bool,
 }
 
 /// Series-parallel reduction with indexes for the nets and endpoint pairs.
 /// It follows the same lowest-net merge order as repeated scans, without rebuilding them.
+/// A joined block keeps the slot of its earliest link, so slot order is the block order.
 struct Reduction {
     links: Vec<ReductionLink>,
-    by_net: BTreeMap<usize, BTreeSet<(usize, usize)>>,
-    by_ends: BTreeMap<[usize; 2], BTreeSet<(usize, usize)>>,
+    by_net: BTreeMap<usize, BTreeSet<usize>>,
+    by_ends: BTreeMap<[usize; 2], BTreeSet<usize>>,
     candidates: BTreeSet<usize>,
     terminals: [usize; 2],
 }
@@ -422,11 +433,9 @@ impl Reduction {
         let mut reduction = Self {
             links: links
                 .into_iter()
-                .enumerate()
-                .map(|(rank, (ends, tree))| ReductionLink {
+                .map(|(ends, tree)| ReductionLink {
                     ends,
                     tree,
-                    rank,
                     active: true,
                 })
                 .collect(),
@@ -443,23 +452,18 @@ impl Reduction {
     }
 
     fn index_link(&mut self, id: usize) {
-        let link = &self.links[id];
-        let (ends, rank) = (link.ends, link.rank);
+        let ends = self.links[id].ends;
         for net in ends {
-            self.by_net.entry(net).or_default().insert((rank, id));
+            self.by_net.entry(net).or_default().insert(id);
         }
-        self.by_ends
-            .entry(Self::key(ends))
-            .or_default()
-            .insert((rank, id));
+        self.by_ends.entry(Self::key(ends)).or_default().insert(id);
     }
 
     fn unindex_link(&mut self, id: usize) {
-        let link = &self.links[id];
-        let (ends, rank) = (link.ends, link.rank);
+        let ends = self.links[id].ends;
         for net in ends {
             if let Some(links) = self.by_net.get_mut(&net) {
-                links.remove(&(rank, id));
+                links.remove(&id);
             }
             if self.by_net.get(&net).is_some_and(BTreeSet::is_empty) {
                 self.by_net.remove(&net);
@@ -467,7 +471,7 @@ impl Reduction {
         }
         let key = Self::key(ends);
         if let Some(links) = self.by_ends.get_mut(&key) {
-            links.remove(&(rank, id));
+            links.remove(&id);
         }
         if self.by_ends.get(&key).is_some_and(BTreeSet::is_empty) {
             self.by_ends.remove(&key);
@@ -495,7 +499,7 @@ impl Reduction {
             return false;
         }
         let mut ids = incident.iter();
-        let (Some(&(_, i)), Some(&(_, j))) = (ids.next(), ids.next()) else {
+        let (Some(&i), Some(&j)) = (ids.next(), ids.next()) else {
             return false;
         };
         self.other(i, net) != self.other(j, net)
@@ -519,40 +523,40 @@ impl Reduction {
     }
 
     /// Join every group of blocks between the same pair of nets.
-    fn merge_parallel(&mut self) -> bool {
-        let groups: Vec<Vec<usize>> = self
+    fn merge_parallel(&mut self) {
+        let shared: Vec<_> = self
             .by_ends
-            .values()
-            .filter(|links| links.len() > 1)
-            .map(|links| links.iter().map(|&(_, id)| id).collect())
+            .iter()
+            .filter(|(_, links)| links.len() > 1)
+            .map(|(&key, _)| key)
             .collect();
-        if groups.is_empty() {
-            return false;
+        for key in shared {
+            self.merge_pair(key);
         }
-        let mut affected = BTreeSet::new();
-        for ids in groups {
-            let Some((&first, rest)) = ids.split_first() else {
-                continue;
-            };
-            let first_start = self.links[first].ends[0];
-            for &id in rest {
-                let same_direction = self.links[id].ends[0] == first_start;
-                let tree = std::mem::replace(&mut self.links[id].tree, Tree::Series(Vec::new()));
-                let tree = if same_direction { tree } else { tree.flip() };
-                let first_tree =
-                    std::mem::replace(&mut self.links[first].tree, Tree::Series(Vec::new()));
-                self.links[first].tree = first_tree.join(tree, true);
-                affected.extend(self.links[id].ends);
-                self.deactivate(id);
-            }
-        }
-        for net in affected {
-            self.refresh_candidate(net);
-        }
-        true
     }
 
-    /// Join the two blocks at the lowest-numbered net with nothing else on it.
+    /// Join all blocks between one pair of nets into the earliest of them.
+    fn merge_pair(&mut self, key: [usize; 2]) {
+        while let Some(links) = self.by_ends.get(&key) {
+            let mut ids = links.iter();
+            let (Some(&first), Some(&id)) = (ids.next(), ids.next()) else {
+                break;
+            };
+            let same_direction = self.links[id].ends == self.links[first].ends;
+            let tree = std::mem::replace(&mut self.links[id].tree, Tree::Series(Vec::new()));
+            let tree = if same_direction { tree } else { tree.flip() };
+            let first_tree =
+                std::mem::replace(&mut self.links[first].tree, Tree::Series(Vec::new()));
+            self.links[first].tree = first_tree.join(tree, true);
+            self.deactivate(id);
+        }
+        for net in key {
+            self.refresh_candidate(net);
+        }
+    }
+
+    /// Join the two blocks at the lowest-numbered net with nothing else on it, then any
+    /// block already between the new ends. No other pair of nets gains a block.
     fn merge_series(&mut self) -> bool {
         loop {
             let Some(&net) = self.candidates.iter().next() else {
@@ -567,7 +571,7 @@ impl Reduction {
                 continue;
             };
             let mut ids = incident.iter();
-            let (Some(&(_, i)), Some(&(_, j))) = (ids.next(), ids.next()) else {
+            let (Some(&i), Some(&j)) = (ids.next(), ids.next()) else {
                 self.candidates.remove(&net);
                 continue;
             };
@@ -577,36 +581,22 @@ impl Reduction {
             let tj = std::mem::replace(&mut self.links[j].tree, Tree::Series(Vec::new()));
             let ti = if ei[1] == net { ti } else { ti.flip() };
             let tj = if ej[0] == net { tj } else { tj.flip() };
-            let tree = ti.join(tj, false);
-            let rank = self.links[i].rank;
             self.deactivate(j);
-            self.deactivate(i);
-            let id = self.links.len();
-            self.links.push(ReductionLink {
-                ends: [u, w],
-                tree,
-                rank,
-                active: true,
-            });
-            self.index_link(id);
-            for affected in [net, u, w] {
-                self.refresh_candidate(affected);
-            }
+            self.unindex_link(i);
+            self.links[i].ends = [u, w];
+            self.links[i].tree = ti.join(tj, false);
+            self.index_link(i);
+            self.candidates.remove(&net);
+            self.merge_pair(Self::key([u, w]));
             return true;
         }
     }
 
     fn into_links(self) -> Vec<Link> {
-        let mut links: Vec<_> = self
-            .links
+        self.links
             .into_iter()
             .filter(|link| link.active)
-            .map(|link| (link.ends, link.tree, link.rank))
-            .collect();
-        links.sort_by_key(|(_, _, rank)| *rank);
-        links
-            .into_iter()
-            .map(|(ends, tree, _)| (ends, tree))
+            .map(|link| (link.ends, link.tree))
             .collect()
     }
 }
@@ -705,16 +695,16 @@ pub(super) fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Network, V
         }
     }
     let mut reduction = Reduction::new(links, [pos, neg]);
-    while reduction.merge_parallel() || reduction.merge_series() {}
-    let links = reduction.into_links();
+    reduction.merge_parallel();
+    while reduction.merge_series() {}
+    let mut links = reduction.into_links();
     let spans = |e: &[usize; 2]| e.contains(&pos) && e.contains(&neg);
-    if let [(e, tree)] = &links[..]
-        && spans(e)
-    {
-        return Ok(Network::SeriesParallel(if e[0] == pos {
-            tree.clone()
+    if links.len() == 1 && spans(&links[0].0) {
+        let (ends, tree) = links.swap_remove(0);
+        return Ok(Network::SeriesParallel(if ends[0] == pos {
+            tree
         } else {
-            tree.clone().flip()
+            tree.flip()
         }));
     }
     if let Some(bridge) = wheatstone(spec, &links, [pos, neg]) {
@@ -1162,6 +1152,113 @@ pub(super) fn description(spec: &DiagramSpec) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The plain algorithm behind `Reduction`: rescan every link after each series join.
+    fn reduce_by_rescanning(mut links: Vec<Link>, terminals: [usize; 2]) -> Vec<Link> {
+        let other = |ends: [usize; 2], net: usize| ends[usize::from(ends[0] == net)];
+        loop {
+            let mut i = 0;
+            while i < links.len() {
+                let mut j = i + 1;
+                while j < links.len() {
+                    if Reduction::key(links[i].0) != Reduction::key(links[j].0) {
+                        j += 1;
+                        continue;
+                    }
+                    let (ends, tree) = links.remove(j);
+                    let tree = if ends == links[i].0 {
+                        tree
+                    } else {
+                        tree.flip()
+                    };
+                    links[i].1 = links[i].1.clone().join(tree, true);
+                }
+                i += 1;
+            }
+            let nets: BTreeSet<usize> = links.iter().flat_map(|(ends, _)| *ends).collect();
+            let next = nets
+                .into_iter()
+                .filter(|net| !terminals.contains(net))
+                .find_map(|net| {
+                    let on_net: Vec<usize> = (0..links.len())
+                        .filter(|&k| links[k].0.contains(&net))
+                        .collect();
+                    match on_net[..] {
+                        [i, j] => Some((net, i, j)),
+                        _ => None,
+                    }
+                });
+            let Some((net, i, j)) = next else {
+                return links;
+            };
+            let (ej, tj) = links.remove(j);
+            let (ei, ti) = links[i].clone();
+            let ti = if ei[1] == net { ti } else { ti.flip() };
+            let tj = if ej[0] == net { tj } else { tj.flip() };
+            links[i] = ([other(ei, net), other(ej, net)], ti.join(tj, false));
+        }
+    }
+
+    #[test]
+    fn incremental_reduction_matches_rescanning_every_link() {
+        let mut stuck = 0;
+        for seed in 1..=600_u64 {
+            let mut state = seed;
+            let mut below = |n: usize| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state % n as u64) as usize
+            };
+            // Split random links in series or parallel, starting from one between nets 0 and 1.
+            let mut ends = vec![[0, 1]];
+            let mut nets = 2;
+            for _ in 0..below(40) {
+                let slot = below(ends.len());
+                let [a, b] = ends[slot];
+                if below(2) == 0 {
+                    ends.push([b, a]);
+                } else {
+                    ends[slot] = [a, nets];
+                    ends.push([nets, b]);
+                    nets += 1;
+                }
+            }
+            // A stray link leaves some networks irreducible, as in the topology diagnostics.
+            let stray = seed % 3 == 0;
+            if stray {
+                let a = below(nets);
+                ends.push([a, (a + 1 + below(nets - 1)) % nets]);
+            }
+            for k in (1..ends.len()).rev() {
+                ends.swap(k, below(k + 1));
+            }
+            let mut names: Vec<usize> = (0..nets).collect();
+            for k in (1..nets).rev() {
+                names.swap(k, below(k + 1));
+            }
+            let links: Vec<Link> = ends
+                .iter()
+                .enumerate()
+                .map(|(i, &[a, b])| ([names[a], names[b]], Tree::Part(i, 0)))
+                .collect();
+            let terminals = [names[0], names[1]];
+
+            let mut reduction = Reduction::new(links.clone(), terminals);
+            reduction.merge_parallel();
+            while reduction.merge_series() {}
+            assert_eq!(reduction.links.len(), links.len(), "seed {seed}: grew");
+            let reduced = reduction.into_links();
+            assert!(stray || reduced.len() == 1, "seed {seed}: {reduced:?}");
+            stuck += usize::from(reduced.len() > 1);
+            assert_eq!(
+                reduced,
+                reduce_by_rescanning(links, terminals),
+                "seed {seed}"
+            );
+        }
+        assert!(stuck > 0, "no irreducible network was compared");
+    }
 
     #[test]
     fn incomplete_reduction_reports_the_unplaced_pin_instead_of_panicking() {

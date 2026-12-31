@@ -44,7 +44,9 @@ fn process_json<'py>(
             .unwrap_or("svg")
             .parse()
             .map_err(PyValueError::new_err)?;
-        match resolve_layout(&spec) {
+        let resolved = resolve_layout(&spec);
+        drop(spec);
+        match resolved {
             Ok(layout) => match ExportOptions::default().export(&layout, format) {
                 Ok(bytes) => return Ok((true, PyBytes::new(py, &bytes))),
                 Err(ExportError::Diagram(mut issue)) => {

@@ -11,8 +11,18 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 cargo run --bin render -- examples/electrical/series-loop.json out.bin --format png --scale 2 --background '#eef6ff'
 ```
 
-The CLI reads an input spec and resolves a series-parallel circuit, five-resistor
-Wheatstone bridge or flowchart once.
+For repeated file commands, build once with `cargo build --release --locked --bin render`.
+The executable runs without starting Python or Cargo.
+
+```sh
+target/release/render --validate examples/electrical/series-loop.json
+target/release/render examples/electrical/series-loop.json out.svg
+```
+
+Validation prints the JSON issue list and exits with 0 for valid input, 1 for
+diagram issues or 2 for an input error. Circuits that cannot be drawn, such as
+open loops, are reported as issues. Rendering supports electrical,
+flowchart and math specs.
 The library accepts a borrowed `ResolvedLayout` directly.
 
 ```rust
