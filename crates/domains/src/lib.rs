@@ -142,9 +142,20 @@ pub fn validate(spec: &DiagramSpec) -> Vec<Issue> {
     }
 }
 
+/// Check a diagram that may be unfinished. Unlike `validate`, this accepts
+/// circuits with open loops or no battery yet.
+pub fn validate_draft(spec: &DiagramSpec) -> Vec<Issue> {
+    if spec.domain != electrical::DOMAIN.id {
+        return validate(spec);
+    }
+    let mut issues = validate_with_catalog(spec, Some(electrical::CATALOG.as_slice()));
+    electrical::validate_draft(spec, &mut issues);
+    issues
+}
+
 /// A meter can be saved between adding it and connecting its second lead.
 pub fn validate_edit(spec: &DiagramSpec) -> Vec<Issue> {
-    let mut issues = validate(spec);
+    let mut issues = validate_draft(spec);
     issues.retain(|issue| issue.code != "unconnected_meter");
     issues
 }
@@ -208,6 +219,35 @@ mod tests {
         let engine = electrical::DOMAIN.engine.unwrap();
         assert_eq!(engine.validate(&spec)[0].code, "incorrect_reading");
         assert!(engine.layout(&spec).is_ok());
+    }
+
+    #[test]
+    fn validate_reports_undrawable_circuits_but_drafts_allow_them() {
+        let original: DiagramSpec = serde_json::from_str(include_str!(
+            "../../../examples/electrical/series-loop.json"
+        ))
+        .unwrap();
+        let mut open = original.clone();
+        open.edges.pop();
+        let mut shorted = original.clone();
+        let battery = original.nodes.iter().find(|n| n.kind == "battery").unwrap();
+        let mut wire = original.edges[0].clone();
+        wire.from = format!("{}.positive", battery.id);
+        wire.to = format!("{}.negative", battery.id);
+        shorted.edges.push(wire);
+        let mut empty = original.clone();
+        empty.nodes.clear();
+        empty.edges.clear();
+        for spec in [open, shorted, empty] {
+            let issues = validate(&spec);
+            assert!(!issues.is_empty());
+            assert_eq!(
+                serde_json::to_value(&issues).unwrap(),
+                serde_json::to_value(resolve_layout(&spec).unwrap_err()).unwrap()
+            );
+            assert!(validate_draft(&spec).is_empty());
+            assert!(validate_edit(&spec).is_empty());
+        }
     }
 
     #[test]
