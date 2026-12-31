@@ -8,6 +8,7 @@ pub mod electrical;
 pub mod flowchart;
 mod input;
 pub mod math;
+pub mod schema;
 pub mod svg;
 
 pub struct Builtin {
