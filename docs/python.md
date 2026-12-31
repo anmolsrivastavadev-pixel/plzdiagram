@@ -41,6 +41,46 @@ d.connect("check", "draft", label="no")
 d.save("review.pdf")
 ```
 
+## Change how it looks
+
+`render` and `save` accept options that change the presentation only.
+
+```python
+d = Diagram("electrical", title="Night light")
+d.add("B", "battery", voltage_v=9)
+d.add("R", "resistor", resistance_ohm=450)
+d.connect("B.positive", "R.a")
+d.connect("R.b", "B.negative")
+d.save("night-light.png", scale=2, show_title=True, show_values=True)
+```
+
+| Option | Effect |
+| --- | --- |
+| `width`, `height` | Size in pixels, keeping proportions |
+| `scale`, `padding` | Multiply the size, or add space around the drawing |
+| `background` | `"#rrggbb"` or `"transparent"` |
+| `show_title`, `caption` | Text under the drawing |
+| `show_values` | Voltages and currents on a circuit that can be solved |
+| `high_contrast`, `large_text` | Easier reading |
+
+The `json` layout format accepts none of these. In a Jupyter notebook, a
+`Diagram` on the last line of a cell shows its drawing.
+
+## Get voltages and currents
+
+```python
+point = d.operating_point()
+assert point["status"] == "complete"
+print(point["parts"]["R"])  # {'voltage_v': 9.0, 'current_a': 0.02}
+```
+
+This is a textbook DC model with ideal wires. Values run from a part's first
+catalog port to its second, so a battery that supplies power has a negative
+current. The status is `"short"` when parts without resistance, such as a closed
+switch, short the battery. It is `"incomplete"` when a value is missing, the
+wiring has a mistake or a part cannot be solved, such as an LED. Call `validate`
+to find wiring mistakes.
+
 ## Fix a diagram that cannot be drawn
 
 `render` and `save` raise `DiagramError`. Its `issues` list has every problem.
@@ -80,9 +120,11 @@ Malformed JSON, fields that do not match the
 | Call | Result |
 | --- | --- |
 | `validate(spec)` | A list of `Issue` |
-| `render(spec, format="svg")` | Bytes in `svg`, `png`, `pdf` or `json` format |
-| `save(spec, path)` | A file in the format named by its extension |
+| `render(spec, format="svg", **options)` | Bytes in `svg`, `png`, `pdf` or `json` format |
+| `save(spec, path, **options)` | A file in the format named by its extension |
+| `operating_point(spec)` | A dict of nominal voltages and currents |
 | `catalog(domain=None)` | Dicts with `domain`, `kind`, `ports` and `properties` |
+| `schema()` | The JSON Schema for specs, to give to an AI |
 
 The `json` format is the resolved layout, with positions and wire routes. Use
 `to_json()` for the spec you can edit.
@@ -100,7 +142,7 @@ symbolic links and the file that `Diagram.load` read.
 | `remove(id)` | Delete a node and its edges |
 | `rename(id, new_id)` | Change an ID and its references |
 | `disconnect(start, end, label=None)` | Delete an edge |
-| `validate()`, `render(format)`, `save(path)` | Same as the functions above |
+| `validate()`, `render(format)`, `save(path)`, `operating_point()` | Same as the functions above |
 | `to_dict()`, `to_json(indent=None)` | Export the spec |
 | `Diagram.from_dict(spec)`, `Diagram.from_json(text)`, `Diagram.load(path)` | Import a spec |
 
