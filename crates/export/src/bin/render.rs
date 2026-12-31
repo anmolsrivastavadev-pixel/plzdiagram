@@ -3,11 +3,12 @@
 use std::{collections::BTreeSet, io, path::Path, process::ExitCode};
 
 use plzdiagram_core::{DiagramSpec, Issue};
-use plzdiagram_domains::resolve_layout;
+use plzdiagram_domains::{resolve_layout, validate};
 use plzdiagram_export::{ExportError, ExportFormat, ExportOptions};
 use same_file::Handle;
 
-const USAGE: &str = "usage: render <spec.json> <out.svg|png|layout.json|pdf> [options]
+const USAGE: &str = "usage: render --validate <spec.json>
+       render <spec.json> <out.svg|png|layout.json|pdf> [options]
   --format svg|png|json|pdf     override output extension
   --width PX --height PX        fit inside a canvas, preserving aspect ratio
   --scale FACTOR --padding UNITS
@@ -26,6 +27,20 @@ fn main() -> ExitCode {
     if matches!(args.as_slice(), [flag] if flag == "--help" || flag == "-h") {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
+    }
+    if let [flag, input] = args.as_slice()
+        && flag == "--validate"
+    {
+        let (_, spec) = match read_spec(input) {
+            Ok(pair) => pair,
+            Err(error) => return fail(&error),
+        };
+        let found = validate(&spec);
+        println!(
+            "{}",
+            serde_json::to_string(&found).expect("issues serialize")
+        );
+        return ExitCode::from(u8::from(!found.is_empty()));
     }
     match run(&args) {
         Ok(status) => status,
@@ -97,21 +112,28 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     Ok(render(input, output, format, options))
 }
 
+fn read_spec(input: &str) -> Result<(Handle, DiagramSpec), String> {
+    let source = std::fs::File::open(input)
+        .and_then(Handle::from_file)
+        .map_err(|error| format!("cannot open {input}: {error}"))?;
+    let text = io::read_to_string(source.as_file())
+        .map_err(|error| format!("cannot read {input}: {error}"))?;
+    let spec = serde_json::from_str(&text)
+        .map_err(|error| format!("{input} is not a valid spec: {error}"))?;
+    Ok((source, spec))
+}
+
 fn render(input: &str, output: &str, format: ExportFormat, options: ExportOptions) -> ExitCode {
-    let source = match std::fs::File::open(input).and_then(Handle::from_file) {
-        Ok(file) => file,
-        Err(error) => return fail(&format!("cannot open {input}: {error}")),
+    let (source, spec) = match read_spec(input) {
+        Ok(pair) => pair,
+        Err(error) => return fail(&error),
     };
-    let spec: DiagramSpec =
-        match io::read_to_string(source.as_file()).map(|text| serde_json::from_str(&text)) {
-            Ok(Ok(spec)) => spec,
-            Ok(Err(error)) => return fail(&format!("{input} is not a valid spec: {error}")),
-            Err(error) => return fail(&format!("cannot read {input}: {error}")),
-        };
     let resolved = match resolve_layout(&spec) {
         Ok(layout) => layout,
         Err(found) => return issues(&found),
     };
+    // The resolved layout owns the spec it needs for export.
+    drop(spec);
     match options.write_file(&resolved, Path::new(output), Some(format), Some(&source)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(ExportError::Diagram(mut issue)) => {

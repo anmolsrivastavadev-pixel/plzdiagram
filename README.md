@@ -77,6 +77,9 @@ The pinned Rust toolchain loads through rustup.
 ### Rust export
 
 The pinned Rust toolchain is sufficient. Run these from the repository root.
+For repeated file checks and exports, build once with `cargo build --release --locked --bin render`.
+Use `target/release/render --validate examples/hello.json` or
+`target/release/render examples/electrical/series-loop.json out.svg` to skip Python and Cargo startup.
 
 ```sh
 cargo run --bin render -- examples/electrical/series-loop.json out.svg
@@ -172,6 +175,8 @@ flowchart TD
     list --> names["Names with * beside the active one"]
     entry --> catalog["catalog [TYPE] [--domain DOMAIN] [--json]"]
     entry --> prompt["prompt TEXT [-o FILE]"]
+    entry --> batch["batch FILE"]
+    batch -->|One command per line| entry
     entry --> target["-d NAME or --diagram NAME"]
     active --> work{"Choose a command"}
     target --> work
@@ -326,6 +331,33 @@ plz render -o plot.svg
 ```
 
 See the [math input guide](schemas/math.md) and [triangle example](examples/math/triangle.json).
+
+#### Run several commands in one process
+
+`plz batch FILE` skips the startup cost of a separate process for each command.
+Write one JSON array of arguments per line, without `plz` itself. JSON values
+such as `--props` stay quoted strings. Blank lines are ignored.
+
+```sh
+cat > lamp.jsonl <<'EOF'
+["new","lamp2"]
+["add","B","battery","--props","{\"voltage_v\":9}"]
+["add","R","resistor","--props","{\"resistance_ohm\":470}"]
+["connect","B.positive","R.a"]
+["connect","R.b","B.negative"]
+["render","-o","lamp2.svg"]
+EOF
+plz batch lamp.jsonl
+```
+
+Each edit gets the same validation, save and undo history as a separate command.
+Output appears in line order. The batch stops at the first failure, keeps the earlier
+changes, names the line on stderr and exits with that command's code. This
+includes `validate` when it finds issues. After fixing the problem, run a batch
+from that line on, because repeating the earlier lines would apply them twice.
+
+Standard input stays free for a spec, as in `["new","loop","--from","-"]`. Only
+one line per batch can read it. A batch cannot run another batch.
 
 #### Send a whole diagram in one process
 

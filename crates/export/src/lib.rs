@@ -176,7 +176,7 @@ fn parse(svg: &str) -> Result<usvg::Tree, ExportError> {
 fn png(tree: &usvg::Tree) -> Result<Vec<u8>, ExportError> {
     let size = tree.size().to_int_size();
     let (w, h) = (size.width(), size.height());
-    // RGBA plus copies for unpremultiplication and encoding.
+    // Bound the RGBA canvas even when the compressed output would be small.
     if w.max(h) > 16_384 || u64::from(w) * u64::from(h) > 32_000_000 {
         return Err(ExportError::Raster(format!(
             "{w}x{h} exceeds 16384 per side or 32000000 pixels. Reduce width, height or scale."
@@ -185,9 +185,34 @@ fn png(tree: &usvg::Tree) -> Result<Vec<u8>, ExportError> {
     let mut pixels = tiny_skia::Pixmap::new(w, h)
         .ok_or_else(|| ExportError::Raster(format!("cannot allocate {w}x{h} canvas")))?;
     resvg::render(tree, tiny_skia::Transform::identity(), &mut pixels.as_mut());
-    pixels
-        .encode_png()
-        .map_err(|e| ExportError::Raster(e.to_string()))
+    encode_png(pixels).map_err(|e| ExportError::Raster(e.to_string()))
+}
+
+fn encode_png(pixels: tiny_skia::Pixmap) -> Result<Vec<u8>, png::EncodingError> {
+    let (width, height) = (pixels.width(), pixels.height());
+    // PNG needs straight alpha. Consume the pixmap so we can convert in place
+    // without cloning a full canvas or invalidating a live premultiplied pixel.
+    let mut rgba = pixels.take();
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        if pixel[3] != 255 && pixel[3] != 0 {
+            let color: tiny_skia::PremultipliedColorU8 = bytemuck::cast(*pixel);
+            let straight = color.demultiply();
+            *pixel = [
+                straight.red(),
+                straight.green(),
+                straight.blue(),
+                straight.alpha(),
+            ];
+        }
+    }
+    let mut bytes = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut bytes, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.write_header()?.write_image_data(&rgba)?;
+    }
+    Ok(bytes)
 }
 
 impl ExportOptions {
@@ -250,5 +275,22 @@ impl ExportOptions {
         tmp.as_file().sync_all().map_err(ExportError::Io)?;
         tmp.persist(path).map_err(|e| ExportError::Io(e.error))?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn in_place_png_matches_pixmap_encoding_for_every_alpha() {
+        let mut pixels = tiny_skia::Pixmap::new(256, 256).unwrap();
+        for (i, pixel) in pixels.pixels_mut().iter_mut().enumerate() {
+            let value = i as u8;
+            let alpha = (i >> 8) as u8;
+            *pixel = tiny_skia::ColorU8::from_rgba(value, 255 - value, 137, alpha).premultiply();
+        }
+        let expected = pixels.encode_png().unwrap();
+        assert_eq!(encode_png(pixels).unwrap(), expected);
     }
 }
